@@ -127,7 +127,7 @@ export function PinDigitInput({
             className={`h-12 w-full rounded-xl border text-center text-lg font-bold tracking-widest tabular-nums transition-colors focus:outline-none focus:ring-2 disabled:opacity-50 ${
               hasError
                 ? 'border-red-400 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-red-600/20 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200 dark:focus:border-red-500'
-                : 'border-slate-300 bg-slate-50 text-slate-950 focus:border-blue-600 focus:bg-white focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:border-blue-500 dark:focus:bg-zinc-900'
+                : 'border-slate-300 bg-slate-50 text-slate-950 focus:border-amber-500 focus:bg-white focus:ring-amber-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:border-amber-400 dark:focus:bg-zinc-900'
             }`}
           />
         ))}
