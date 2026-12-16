@@ -97,11 +97,18 @@ async function loadSession(
 
   const raw = getCookie(c, SESSION_COOKIE);
   if (!raw) return null;
-  return decryptJson<SessionData>(raw, secret);
+  const cookieSession = await decryptJson<SessionData>(raw, secret);
+  // Migrate an existing cookie session into KV so other devices work without re-login
+  if (cookieSession && env.MAIL_KV) {
+    await env.MAIL_KV.put(KV_SESSION_KEY, raw);
+  }
+  return cookieSession;
 }
 
-app.get('/api/health', (c) => {
-  return c.json({ ok: true, configured: isConfigured(c.env) });
+app.get('/api/health', async (c) => {
+  const kvBound = Boolean(c.env.MAIL_KV);
+  const kvHasSession = c.env.MAIL_KV ? Boolean(await c.env.MAIL_KV.get(KV_SESSION_KEY)) : false;
+  return c.json({ ok: true, configured: isConfigured(c.env), kvBound, kvHasSession });
 });
 
 // Auth: check current user
