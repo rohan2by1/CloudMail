@@ -75,6 +75,10 @@ export default function App() {
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   const [composeDraft, setComposeDraft] = useState<ComposeDraft | null>(null);
+  const [authError] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('auth_error');
+  });
 
   const loadAuth = useCallback(async () => {
     setAuthLoading(true);
@@ -229,6 +233,12 @@ export default function App() {
             Access, search, and send emails from your Google account — hosted 100% free on
             Cloudflare Workers with encrypted stateless sessions.
           </p>
+
+          {authError && (
+            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              Sign-in error: <span className="font-semibold">{authError}</span>
+            </div>
+          )}
 
           {!auth?.configured ? (
             <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900">
