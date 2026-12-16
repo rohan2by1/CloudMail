@@ -9,6 +9,9 @@ export interface AuthState {
   configured: boolean;
   user: UserProfile | null;
   accounts: UserProfile[];
+  pinEnabled: boolean;
+  pinLocked: boolean;
+  retryAfterSeconds?: number;
 }
 
 export interface MessageSummary {

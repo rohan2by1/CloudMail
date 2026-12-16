@@ -71,3 +71,37 @@ export async function timingSafeEqualStrings(a: string, b: string): Promise<bool
   }
   return diff === 0;
 }
+
+export function isValidFourDigitPin(pin: unknown): pin is string {
+  return typeof pin === 'string' && /^\d{4}$/.test(pin);
+}
+
+export async function hashPin(pin: string, salt: string): Promise<string> {
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(pin),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: encoder.encode(salt),
+      iterations: 100_000,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  return toBase64Url(new Uint8Array(bits));
+}
+
+export async function verifyPinHash(
+  pin: string,
+  salt: string,
+  expectedHash: string
+): Promise<boolean> {
+  const computed = await hashPin(pin, salt);
+  return timingSafeEqualStrings(computed, expectedHash);
+}

@@ -23,6 +23,20 @@ export interface AccountsStore {
   accounts: Record<string, SessionData>;
 }
 
+export interface PinLockConfig {
+  pinHash: string;
+  salt: string;
+  version: string;
+  failedAttempts: number;
+  lockedUntil: number | null;
+  updatedAt: number;
+}
+
+export interface PinUnlockToken {
+  version: string;
+  unlockedAt: number;
+}
+
 export interface GmailHeader {
   name: string;
   value: string;

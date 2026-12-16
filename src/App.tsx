@@ -4,6 +4,7 @@ import {
   Archive,
   FileText,
   Inbox,
+  Lock,
   Mail,
   Menu,
   Moon,
@@ -13,15 +14,18 @@ import {
   RefreshCw,
   Search,
   Send,
+  ShieldCheck,
   Star,
   Sun,
   Trash2,
   X,
 } from 'lucide-react';
 import {
+  ApiError,
   fetchAuthMe,
   fetchMessageDetail,
   fetchMessages,
+  lockWorkspace,
   logout,
   modifyMessage,
   setActiveAccountHeader,
@@ -30,6 +34,8 @@ import {
 import { AccountSwitcher } from './components/AccountSwitcher';
 import { ComposeModal, type ComposeDraft } from './components/ComposeModal';
 import { MessageView } from './components/MessageView';
+import { PinLockScreen } from './components/PinLockScreen';
+import { PinSettingsModal } from './components/PinSettingsModal';
 import type {
   AuthState,
   MessageAction,
@@ -102,6 +108,7 @@ export default function App() {
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   const [composeDraft, setComposeDraft] = useState<ComposeDraft | null>(null);
+  const [pinSettingsOpen, setPinSettingsOpen] = useState(false);
   const [authError] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('auth_error');
@@ -160,7 +167,14 @@ export default function App() {
       setAuth(state);
     } catch {
       setActiveAccountHeader(null);
-      setAuth({ authenticated: false, configured: false, user: null, accounts: [] });
+      setAuth({
+        authenticated: false,
+        configured: false,
+        user: null,
+        accounts: [],
+        pinEnabled: false,
+        pinLocked: false,
+      });
     } finally {
       setAuthLoading(false);
     }
@@ -170,9 +184,26 @@ export default function App() {
     void loadAuth();
   }, [loadAuth]);
 
+  const handleLockedApiError = useCallback(
+    (err: unknown): boolean => {
+      if (err instanceof ApiError && err.status === 423) {
+        setComposeDraft(null);
+        setPinSettingsOpen(false);
+        setMobileNavOpen(false);
+        setSelectedId(null);
+        setSelectedMessage(null);
+        setMessages([]);
+        void loadAuth();
+        return true;
+      }
+      return false;
+    },
+    [loadAuth]
+  );
+
   const loadMessages = useCallback(
     async (opts?: { pageToken?: string; append?: boolean }) => {
-      if (!auth?.authenticated || !auth.user) return;
+      if (!auth?.authenticated || !auth.user || auth.pinLocked) return;
       setLoadingList(true);
       setListError(null);
       try {
@@ -184,21 +215,22 @@ export default function App() {
         setMessages((prev) => (opts?.append ? [...prev, ...res.messages] : res.messages));
         setNextPageToken(res.nextPageToken);
       } catch (err) {
+        if (handleLockedApiError(err)) return;
         setListError(err instanceof Error ? err.message : 'Failed to load messages');
       } finally {
         setLoadingList(false);
       }
     },
-    [auth?.authenticated, auth?.user, activeFolder, searchQuery]
+    [auth?.authenticated, auth?.user, auth?.pinLocked, activeFolder, searchQuery, handleLockedApiError]
   );
 
   useEffect(() => {
-    if (auth?.authenticated && auth.user) {
+    if (auth?.authenticated && auth.user && !auth.pinLocked) {
       setSelectedId(null);
       setSelectedMessage(null);
       void loadMessages();
     }
-  }, [auth?.authenticated, auth?.user?.email, activeFolder, searchQuery, loadMessages]);
+  }, [auth?.authenticated, auth?.user?.email, auth?.pinLocked, activeFolder, searchQuery, loadMessages]);
 
   const visibleMessages = useMemo(() => {
     if (listFilter === 'unread') {
@@ -229,11 +261,12 @@ export default function App() {
     } catch (err) {
       setSelectedId(null);
       setSelectedMessage(null);
+      if (handleLockedApiError(err)) return;
       setListError(err instanceof Error ? err.message : 'Failed to open message');
     } finally {
       setLoadingDetail(false);
     }
-  }, []);
+  }, [handleLockedApiError]);
 
   const handleAction = useCallback(
     async (id: string, action: MessageAction) => {
@@ -272,18 +305,26 @@ export default function App() {
           });
         }
       } catch (err) {
+        if (handleLockedApiError(err)) return;
         setListError(err instanceof Error ? err.message : 'Action failed. Try again.');
       }
     },
-    [selectedId, selectedMessage?.id]
+    [selectedId, selectedMessage?.id, handleLockedApiError]
   );
 
   // Keyboard shortcuts: c = compose, / = search, r = refresh, j/k = navigate, e = archive, s = star, # = trash
   useEffect(() => {
-    if (!auth?.authenticated) return;
+    if (!auth?.authenticated || auth.pinLocked) return;
     function onKeyDown(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || composeDraft || mobileNavOpen) {
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        composeDraft ||
+        pinSettingsOpen ||
+        mobileNavOpen
+      ) {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -329,7 +370,9 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     auth?.authenticated,
+    auth?.pinLocked,
     composeDraft,
+    pinSettingsOpen,
     mobileNavOpen,
     loadMessages,
     visibleMessages,
@@ -369,9 +412,17 @@ export default function App() {
       setAuth((prev) =>
         prev
           ? { ...prev, user: res.user, accounts: res.accounts }
-          : { authenticated: true, configured: true, user: res.user, accounts: res.accounts }
+          : {
+              authenticated: true,
+              configured: true,
+              user: res.user,
+              accounts: res.accounts,
+              pinEnabled: false,
+              pinLocked: false,
+            }
       );
     } catch (err) {
+      if (handleLockedApiError(err)) return;
       setListError(err instanceof Error ? err.message : 'Could not switch account.');
     }
   }
@@ -387,6 +438,8 @@ export default function App() {
           configured: auth?.configured ?? true,
           user: null,
           accounts: [],
+          pinEnabled: false,
+          pinLocked: false,
         });
         setMessages([]);
         setSelectedMessage(null);
@@ -401,10 +454,45 @@ export default function App() {
       setAuth((prev) =>
         prev
           ? { ...prev, user: res.user, accounts: res.accounts }
-          : { authenticated: true, configured: true, user: res.user, accounts: res.accounts }
+          : {
+              authenticated: true,
+              configured: true,
+              user: res.user,
+              accounts: res.accounts,
+              pinEnabled: false,
+              pinLocked: false,
+            }
       );
     } catch (err) {
+      if (handleLockedApiError(err)) return;
       setListError(err instanceof Error ? err.message : 'Could not sign out.');
+    }
+  }
+
+  async function handleLockNow() {
+    try {
+      await lockWorkspace();
+    } finally {
+      setComposeDraft(null);
+      setPinSettingsOpen(false);
+      setMobileNavOpen(false);
+      setSelectedId(null);
+      setSelectedMessage(null);
+      setMessages([]);
+      setSearchInput('');
+      setSearchQuery('');
+      setActiveAccountHeader(null);
+      setAuth((prev) =>
+        prev
+          ? {
+              ...prev,
+              user: null,
+              accounts: [],
+              pinEnabled: true,
+              pinLocked: true,
+            }
+          : prev
+      );
     }
   }
 
@@ -421,6 +509,18 @@ export default function App() {
           </div>
         </div>
       </main>
+    );
+  }
+
+  if (auth?.authenticated && auth.pinEnabled && auth.pinLocked) {
+    return (
+      <PinLockScreen
+        theme={theme}
+        initialCooldownSeconds={auth.retryAfterSeconds ?? 0}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onUnlocked={loadAuth}
+        onResetAndSignOut={() => handleRemoveAccount()}
+      />
     );
   }
 
@@ -663,13 +763,66 @@ export default function App() {
           </div>
         </nav>
 
-        <div className="mt-2 w-full space-y-2 border-t border-slate-200 pt-2.5 dark:border-zinc-800">
+        <div className="mt-2 w-full space-y-1.5 border-t border-slate-200 pt-2.5 dark:border-zinc-800">
           {!sidebarCollapsed && (
-            <div className="flex items-center justify-between px-2 text-[11px] text-slate-600 dark:text-zinc-400">
+            <div className="flex items-center justify-between px-2 pb-0.5 text-[11px] text-slate-600 dark:text-zinc-400">
               <span>J/K navigate</span>
               <span>E archive · S star</span>
             </div>
           )}
+
+          {auth.pinEnabled ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleLockNow()}
+                aria-label={sidebarCollapsed ? 'Lock workspace' : undefined}
+                title={sidebarCollapsed ? 'Lock workspace' : undefined}
+                className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
+                  sidebarCollapsed ? 'justify-center p-2' : 'justify-between px-2.5 py-2'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  {!sidebarCollapsed && <span>Lock workspace</span>}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPinSettingsOpen(true)}
+                aria-label={sidebarCollapsed ? 'PIN lock settings' : undefined}
+                title={sidebarCollapsed ? 'PIN lock settings' : undefined}
+                className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
+                  sidebarCollapsed ? 'justify-center p-2' : 'justify-between px-2.5 py-2'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <ShieldCheck
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400"
+                  />
+                  {!sidebarCollapsed && <span>PIN settings</span>}
+                </span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPinSettingsOpen(true)}
+              aria-label={sidebarCollapsed ? 'Set PIN lock' : undefined}
+              title={sidebarCollapsed ? 'Set PIN lock' : undefined}
+              className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
+                sidebarCollapsed ? 'justify-center p-2' : 'justify-between px-2.5 py-2'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                {!sidebarCollapsed && <span>Set PIN lock</span>}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
@@ -765,7 +918,52 @@ export default function App() {
               </div>
             </nav>
 
-            <div className="mt-2 border-t border-slate-200 pt-2.5 dark:border-zinc-800">
+            <div className="mt-2 space-y-1 border-t border-slate-200 pt-2.5 dark:border-zinc-800">
+              {auth.pinEnabled ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleLockNow()}
+                    className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Lock aria-hidden="true" className="h-4 w-4" />
+                      Lock workspace
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileNavOpen(false);
+                      setPinSettingsOpen(true);
+                    }}
+                    className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ShieldCheck
+                        aria-hidden="true"
+                        className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                      />
+                      PIN settings
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setPinSettingsOpen(true);
+                  }}
+                  className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+                >
+                  <span className="flex items-center gap-2">
+                    <Lock aria-hidden="true" className="h-4 w-4" />
+                    Set PIN lock
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
@@ -813,6 +1011,17 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            {auth.pinEnabled && (
+              <button
+                type="button"
+                onClick={() => void handleLockNow()}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+                aria-label="Lock workspace"
+                title="Lock workspace"
+              >
+                <Lock aria-hidden="true" className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
@@ -1264,6 +1473,14 @@ export default function App() {
               void loadMessages();
             }
           }}
+        />
+      )}
+
+      {pinSettingsOpen && (
+        <PinSettingsModal
+          pinEnabled={auth.pinEnabled}
+          onClose={() => setPinSettingsOpen(false)}
+          onUpdated={loadAuth}
         />
       )}
     </div>

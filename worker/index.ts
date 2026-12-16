@@ -5,7 +5,10 @@ import {
   encryptJson,
   fromBase64Url,
   generateRandomToken,
+  hashPin,
+  isValidFourDigitPin,
   timingSafeEqualStrings,
+  verifyPinHash,
 } from './crypto';
 import {
   buildRawMimeEmail,
@@ -20,15 +23,21 @@ import type {
   AppEnv,
   GmailHeader,
   GmailMessagePart,
+  PinLockConfig,
+  PinUnlockToken,
   SessionData,
   UserProfile,
 } from './types';
 
 const SESSION_COOKIE = 'gmail_session';
 const STATE_COOKIE = 'oauth_state';
+const PIN_CONFIG_COOKIE = 'gmail_pin_config';
+const PIN_UNLOCK_COOKIE = 'gmail_pin_unlock';
 const KV_LEGACY_SESSION_KEY = 'primary_session';
 const KV_ACCOUNTS_KEY = 'accounts_store';
+const KV_PIN_KEY = 'pin_lock_config';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+const PIN_MAX_FREE_ATTEMPTS = 5;
 
 const GMAIL_SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
@@ -145,6 +154,206 @@ function getAccountList(store: AccountsStore): UserProfile[] {
   return Object.values(store.accounts).map((s) => s.user);
 }
 
+async function readJsonBody<T>(c: { req: { json: <J>() => Promise<J> } }): Promise<T | null> {
+  try {
+    return (await c.req.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function savePinConfig(
+  c: Parameters<typeof setCookie>[0],
+  env: AppEnv,
+  config: PinLockConfig,
+  secret: string
+) {
+  const encrypted = await encryptJson(config, secret);
+  if (env.MAIL_KV) {
+    await env.MAIL_KV.put(KV_PIN_KEY, encrypted);
+  }
+  setCookie(c, PIN_CONFIG_COOKIE, encrypted, {
+    httpOnly: true,
+    secure: isHttps(c.req.url),
+    sameSite: 'Lax',
+    path: '/',
+    maxAge: SESSION_MAX_AGE,
+  });
+}
+
+async function loadPinConfig(
+  c: Parameters<typeof getCookie>[0],
+  env: AppEnv,
+  secret: string
+): Promise<PinLockConfig | null> {
+  if (env.MAIL_KV) {
+    const kvEncrypted = await env.MAIL_KV.get(KV_PIN_KEY);
+    if (kvEncrypted) {
+      const parsed = await decryptJson<PinLockConfig>(kvEncrypted, secret);
+      if (parsed && parsed.pinHash && parsed.salt && parsed.version) {
+        return parsed;
+      }
+    }
+  }
+
+  const raw = getCookie(c, PIN_CONFIG_COOKIE);
+  if (!raw) return null;
+  const parsed = await decryptJson<PinLockConfig>(raw, secret);
+  if (!parsed || !parsed.pinHash || !parsed.salt || !parsed.version) return null;
+
+  if (env.MAIL_KV) {
+    await env.MAIL_KV.put(KV_PIN_KEY, raw);
+  }
+  return parsed;
+}
+
+async function clearPinConfig(c: Parameters<typeof deleteCookie>[0], env: AppEnv) {
+  if (env.MAIL_KV) {
+    await env.MAIL_KV.delete(KV_PIN_KEY);
+  }
+  deleteCookie(c, PIN_CONFIG_COOKIE, { path: '/' });
+  deleteCookie(c, PIN_UNLOCK_COOKIE, { path: '/' });
+}
+
+async function setPinUnlockCookie(
+  c: Parameters<typeof setCookie>[0],
+  version: string,
+  secret: string
+) {
+  const token: PinUnlockToken = { version, unlockedAt: Date.now() };
+  const encrypted = await encryptJson(token, secret);
+  setCookie(c, PIN_UNLOCK_COOKIE, encrypted, {
+    httpOnly: true,
+    secure: isHttps(c.req.url),
+    sameSite: 'Lax',
+    path: '/',
+  });
+}
+
+async function isPinUnlocked(
+  c: Parameters<typeof getCookie>[0],
+  config: PinLockConfig,
+  secret: string
+): Promise<boolean> {
+  const raw = getCookie(c, PIN_UNLOCK_COOKIE);
+  if (!raw) return false;
+  const token = await decryptJson<PinUnlockToken>(raw, secret);
+  return Boolean(token && token.version === config.version);
+}
+
+async function getPinState(
+  c: Parameters<typeof getCookie>[0],
+  env: AppEnv,
+  secret: string
+): Promise<{
+  pinEnabled: boolean;
+  pinLocked: boolean;
+  config: PinLockConfig | null;
+  retryAfterSeconds: number;
+}> {
+  const config = await loadPinConfig(c, env, secret);
+  if (!config) {
+    return { pinEnabled: false, pinLocked: false, config: null, retryAfterSeconds: 0 };
+  }
+  const unlocked = await isPinUnlocked(c, config, secret);
+  const retryAfterSeconds =
+    config.lockedUntil && Date.now() < config.lockedUntil
+      ? Math.ceil((config.lockedUntil - Date.now()) / 1000)
+      : 0;
+  return {
+    pinEnabled: true,
+    pinLocked: !unlocked,
+    config,
+    retryAfterSeconds,
+  };
+}
+
+function getCooldownMs(failedAttempts: number): number {
+  if (failedAttempts < PIN_MAX_FREE_ATTEMPTS) return 0;
+  if (failedAttempts === PIN_MAX_FREE_ATTEMPTS) return 30_000;
+  if (failedAttempts === PIN_MAX_FREE_ATTEMPTS + 1) return 60_000;
+  return 300_000;
+}
+
+async function verifyAndRecordPinAttempt(
+  c: Parameters<typeof setCookie>[0],
+  env: AppEnv,
+  secret: string,
+  config: PinLockConfig,
+  pin: string
+): Promise<
+  | { ok: true; config: PinLockConfig }
+  | {
+      ok: false;
+      status: 401 | 429;
+      error: string;
+      retryAfterSeconds: number;
+      attemptsRemaining: number;
+    }
+> {
+  const now = Date.now();
+  if (config.lockedUntil && now < config.lockedUntil) {
+    const retryAfterSeconds = Math.ceil((config.lockedUntil - now) / 1000);
+    return {
+      ok: false,
+      status: 429,
+      error: `Too many incorrect PIN attempts. Try again in ${retryAfterSeconds}s.`,
+      retryAfterSeconds,
+      attemptsRemaining: 0,
+    };
+  }
+
+  const matches = await verifyPinHash(pin, config.salt, config.pinHash);
+  if (!matches) {
+    const failedAttempts = config.failedAttempts + 1;
+    const cooldownMs = getCooldownMs(failedAttempts);
+    const lockedUntil = cooldownMs > 0 ? now + cooldownMs : null;
+    const updatedConfig: PinLockConfig = {
+      ...config,
+      failedAttempts,
+      lockedUntil,
+      updatedAt: now,
+    };
+    await savePinConfig(c, env, updatedConfig, secret);
+
+    if (lockedUntil) {
+      const retryAfterSeconds = Math.ceil(cooldownMs / 1000);
+      return {
+        ok: false,
+        status: 429,
+        error: `Too many incorrect PIN attempts. Try again in ${retryAfterSeconds}s.`,
+        retryAfterSeconds,
+        attemptsRemaining: 0,
+      };
+    }
+
+    const attemptsRemaining = Math.max(PIN_MAX_FREE_ATTEMPTS - failedAttempts, 0);
+    return {
+      ok: false,
+      status: 401,
+      error:
+        attemptsRemaining === 1
+          ? 'Incorrect PIN. 1 attempt remaining before temporary lockout.'
+          : `Incorrect PIN. ${attemptsRemaining} attempts remaining.`,
+      retryAfterSeconds: 0,
+      attemptsRemaining,
+    };
+  }
+
+  if (config.failedAttempts > 0 || config.lockedUntil !== null) {
+    const resetConfig: PinLockConfig = {
+      ...config,
+      failedAttempts: 0,
+      lockedUntil: null,
+      updatedAt: now,
+    };
+    await savePinConfig(c, env, resetConfig, secret);
+    return { ok: true, config: resetConfig };
+  }
+
+  return { ok: true, config };
+}
+
 app.get('/api/health', async (c) => {
   const kvBound = Boolean(c.env.MAIL_KV);
   const kvHasSession = c.env.MAIL_KV
@@ -157,13 +366,42 @@ app.get('/api/health', async (c) => {
 app.get('/api/auth/me', async (c) => {
   const configured = isConfigured(c.env);
   if (!configured || !c.env.SESSION_SECRET) {
-    return c.json({ authenticated: false, configured: false, user: null, accounts: [] });
+    return c.json({
+      authenticated: false,
+      configured: false,
+      user: null,
+      accounts: [],
+      pinEnabled: false,
+      pinLocked: false,
+      retryAfterSeconds: 0,
+    });
   }
 
   const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
   if (!store || Object.keys(store.accounts).length === 0) {
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
-    return c.json({ authenticated: false, configured: true, user: null, accounts: [] });
+    return c.json({
+      authenticated: false,
+      configured: true,
+      user: null,
+      accounts: [],
+      pinEnabled: false,
+      pinLocked: false,
+      retryAfterSeconds: 0,
+    });
+  }
+
+  const pinState = await getPinState(c, c.env, c.env.SESSION_SECRET);
+  if (pinState.pinLocked) {
+    return c.json({
+      authenticated: true,
+      configured: true,
+      user: null,
+      accounts: [],
+      pinEnabled: true,
+      pinLocked: true,
+      retryAfterSeconds: pinState.retryAfterSeconds,
+    });
   }
 
   const requestedEmail = c.req.header('X-Account-Email');
@@ -177,12 +415,15 @@ app.get('/api/auth/me', async (c) => {
     configured: true,
     user: activeSession.user,
     accounts: getAccountList(store),
+    pinEnabled: pinState.pinEnabled,
+    pinLocked: false,
+    retryAfterSeconds: 0,
   });
 });
 
 // Auth: start Google OAuth 2.0 flow (supports adding additional accounts)
-app.get('/api/auth/login', (c) => {
-  if (!isConfigured(c.env)) {
+app.get('/api/auth/login', async (c) => {
+  if (!isConfigured(c.env) || !c.env.SESSION_SECRET) {
     return c.json(
       {
         error:
@@ -190,6 +431,14 @@ app.get('/api/auth/login', (c) => {
       },
       500
     );
+  }
+
+  const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
+  if (store && Object.keys(store.accounts).length > 0) {
+    const pinState = await getPinState(c, c.env, c.env.SESSION_SECRET);
+    if (pinState.pinLocked) {
+      return c.redirect('/?pin_locked=1');
+    }
   }
 
   const state = generateRandomToken(24);
@@ -302,7 +551,12 @@ app.post('/api/auth/switch', async (c) => {
   if (!isConfigured(c.env) || !c.env.SESSION_SECRET) {
     return c.json({ error: 'Not configured' }, 500);
   }
-  const { email } = (await c.req.json()) as { email?: string };
+  const pinState = await getPinState(c, c.env, c.env.SESSION_SECRET);
+  if (pinState.pinLocked) {
+    return c.json({ error: 'Workspace is locked. Enter your 4-digit PIN.', locked: true }, 423);
+  }
+  const body = await readJsonBody<{ email?: string }>(c);
+  const email = body?.email;
   if (!email) {
     return c.json({ error: 'Email is required' }, 400);
   }
@@ -332,6 +586,10 @@ app.post('/api/auth/logout', async (c) => {
   }
 
   if (emailToRemove && c.env.SESSION_SECRET) {
+    const pinState = await getPinState(c, c.env, c.env.SESSION_SECRET);
+    if (pinState.pinLocked) {
+      return c.json({ error: 'Workspace is locked. Enter your 4-digit PIN.', locked: true }, 423);
+    }
     const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
     if (store && store.accounts[emailToRemove]) {
       delete store.accounts[emailToRemove];
@@ -354,8 +612,203 @@ app.post('/api/auth/logout', async (c) => {
     await c.env.MAIL_KV.delete(KV_ACCOUNTS_KEY);
     await c.env.MAIL_KV.delete(KV_LEGACY_SESSION_KEY);
   }
+  await clearPinConfig(c, c.env);
   deleteCookie(c, SESSION_COOKIE, { path: '/' });
   return c.json({ ok: true, user: null, accounts: [] });
+});
+
+// PIN Lock endpoints
+app.post('/api/pin/setup', async (c) => {
+  if (!isConfigured(c.env) || !c.env.SESSION_SECRET) {
+    return c.json({ error: 'Server is not configured' }, 500);
+  }
+  const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
+  if (!store || Object.keys(store.accounts).length === 0) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+
+  const existing = await loadPinConfig(c, c.env, c.env.SESSION_SECRET);
+  if (existing) {
+    return c.json({ error: 'PIN lock is already enabled' }, 409);
+  }
+
+  const body = await readJsonBody<{ pin?: unknown }>(c);
+  if (!body || !isValidFourDigitPin(body.pin)) {
+    return c.json({ error: 'PIN must be a 4-digit number.' }, 400);
+  }
+
+  const salt = generateRandomToken(16);
+  const pinHash = await hashPin(body.pin, salt);
+  const version = generateRandomToken(16);
+  const config: PinLockConfig = {
+    pinHash,
+    salt,
+    version,
+    failedAttempts: 0,
+    lockedUntil: null,
+    updatedAt: Date.now(),
+  };
+
+  await savePinConfig(c, c.env, config, c.env.SESSION_SECRET);
+  await setPinUnlockCookie(c, version, c.env.SESSION_SECRET);
+
+  return c.json({ ok: true, pinEnabled: true, pinLocked: false });
+});
+
+app.post('/api/pin/unlock', async (c) => {
+  if (!isConfigured(c.env) || !c.env.SESSION_SECRET) {
+    return c.json({ error: 'Server is not configured' }, 500);
+  }
+  const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
+  if (!store || Object.keys(store.accounts).length === 0) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+
+  const pinState = await getPinState(c, c.env, c.env.SESSION_SECRET);
+  if (!pinState.config) {
+    return c.json({ ok: true, pinEnabled: false, pinLocked: false });
+  }
+
+  const body = await readJsonBody<{ pin?: unknown }>(c);
+  if (!body || !isValidFourDigitPin(body.pin)) {
+    return c.json({ error: 'Enter a 4-digit PIN.' }, 400);
+  }
+
+  const result = await verifyAndRecordPinAttempt(
+    c,
+    c.env,
+    c.env.SESSION_SECRET,
+    pinState.config,
+    body.pin
+  );
+  if (!result.ok) {
+    return c.json(
+      {
+        error: result.error,
+        retryAfterSeconds: result.retryAfterSeconds,
+        attemptsRemaining: result.attemptsRemaining,
+      },
+      result.status
+    );
+  }
+
+  await setPinUnlockCookie(c, result.config.version, c.env.SESSION_SECRET);
+  return c.json({ ok: true, pinEnabled: true, pinLocked: false });
+});
+
+app.post('/api/pin/lock', async (c) => {
+  if (!isConfigured(c.env) || !c.env.SESSION_SECRET) {
+    return c.json({ error: 'Server is not configured' }, 500);
+  }
+  const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
+  if (!store || Object.keys(store.accounts).length === 0) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+
+  deleteCookie(c, PIN_UNLOCK_COOKIE, { path: '/' });
+  const config = await loadPinConfig(c, c.env, c.env.SESSION_SECRET);
+  return c.json({ ok: true, pinEnabled: Boolean(config), pinLocked: Boolean(config) });
+});
+
+app.post('/api/pin/change', async (c) => {
+  if (!isConfigured(c.env) || !c.env.SESSION_SECRET) {
+    return c.json({ error: 'Server is not configured' }, 500);
+  }
+  const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
+  if (!store || Object.keys(store.accounts).length === 0) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+
+  const pinState = await getPinState(c, c.env, c.env.SESSION_SECRET);
+  if (!pinState.config) {
+    return c.json({ error: 'PIN lock is not enabled.' }, 404);
+  }
+  if (pinState.pinLocked) {
+    return c.json({ error: 'Workspace is locked. Unlock before changing your PIN.', locked: true }, 423);
+  }
+
+  const body = await readJsonBody<{ currentPin?: unknown; newPin?: unknown }>(c);
+  if (!body || !isValidFourDigitPin(body.currentPin) || !isValidFourDigitPin(body.newPin)) {
+    return c.json({ error: 'Current and new PINs must each be a 4-digit number.' }, 400);
+  }
+
+  const result = await verifyAndRecordPinAttempt(
+    c,
+    c.env,
+    c.env.SESSION_SECRET,
+    pinState.config,
+    body.currentPin
+  );
+  if (!result.ok) {
+    return c.json(
+      {
+        error: result.error,
+        retryAfterSeconds: result.retryAfterSeconds,
+        attemptsRemaining: result.attemptsRemaining,
+      },
+      result.status
+    );
+  }
+
+  const salt = generateRandomToken(16);
+  const pinHash = await hashPin(body.newPin, salt);
+  const version = generateRandomToken(16);
+  const nextConfig: PinLockConfig = {
+    pinHash,
+    salt,
+    version,
+    failedAttempts: 0,
+    lockedUntil: null,
+    updatedAt: Date.now(),
+  };
+
+  await savePinConfig(c, c.env, nextConfig, c.env.SESSION_SECRET);
+  await setPinUnlockCookie(c, version, c.env.SESSION_SECRET);
+  return c.json({ ok: true });
+});
+
+app.post('/api/pin/disable', async (c) => {
+  if (!isConfigured(c.env) || !c.env.SESSION_SECRET) {
+    return c.json({ error: 'Server is not configured' }, 500);
+  }
+  const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
+  if (!store || Object.keys(store.accounts).length === 0) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+
+  const pinState = await getPinState(c, c.env, c.env.SESSION_SECRET);
+  if (!pinState.config) {
+    return c.json({ ok: true, pinEnabled: false, pinLocked: false });
+  }
+  if (pinState.pinLocked) {
+    return c.json({ error: 'Workspace is locked. Unlock before disabling PIN lock.', locked: true }, 423);
+  }
+
+  const body = await readJsonBody<{ currentPin?: unknown }>(c);
+  if (!body || !isValidFourDigitPin(body.currentPin)) {
+    return c.json({ error: 'Enter your current 4-digit PIN.' }, 400);
+  }
+
+  const result = await verifyAndRecordPinAttempt(
+    c,
+    c.env,
+    c.env.SESSION_SECRET,
+    pinState.config,
+    body.currentPin
+  );
+  if (!result.ok) {
+    return c.json(
+      {
+        error: result.error,
+        retryAfterSeconds: result.retryAfterSeconds,
+        attemptsRemaining: result.attemptsRemaining,
+      },
+      result.status
+    );
+  }
+
+  await clearPinConfig(c, c.env);
+  return c.json({ ok: true, pinEnabled: false, pinLocked: false });
 });
 
 // Auth middleware for all /api/gmail/* routes
@@ -368,6 +821,11 @@ app.use('/api/gmail/*', async (c, next) => {
   if (!store || Object.keys(store.accounts).length === 0) {
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
     return c.json({ error: 'Unauthorized' }, 401);
+  }
+
+  const pinState = await getPinState(c, c.env, c.env.SESSION_SECRET);
+  if (pinState.pinLocked) {
+    return c.json({ error: 'Workspace is locked. Enter your 4-digit PIN.', locked: true }, 423);
   }
 
   const requestedEmail = c.req.header('X-Account-Email');
