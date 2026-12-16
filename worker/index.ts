@@ -19,6 +19,7 @@ import type { AppEnv, GmailHeader, GmailMessagePart, SessionData } from './types
 
 const SESSION_COOKIE = 'gmail_session';
 const STATE_COOKIE = 'oauth_state';
+const KV_SESSION_KEY = 'primary_session';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 const GMAIL_SCOPES = [
@@ -62,12 +63,16 @@ function getRedirectUri(requestUrl: string): string {
   return `${url.origin}/api/auth/callback`;
 }
 
-async function saveSessionCookie(
+async function saveSession(
   c: Parameters<typeof setCookie>[0],
+  env: AppEnv,
   session: SessionData,
   secret: string
 ) {
   const encrypted = await encryptJson(session, secret);
+  if (env.MAIL_KV) {
+    await env.MAIL_KV.put(KV_SESSION_KEY, encrypted);
+  }
   setCookie(c, SESSION_COOKIE, encrypted, {
     httpOnly: true,
     secure: isHttps(c.req.url),
@@ -77,6 +82,24 @@ async function saveSessionCookie(
   });
 }
 
+async function loadSession(
+  c: Parameters<typeof getCookie>[0],
+  env: AppEnv,
+  secret: string
+): Promise<SessionData | null> {
+  if (env.MAIL_KV) {
+    const kvEncrypted = await env.MAIL_KV.get(KV_SESSION_KEY);
+    if (kvEncrypted) {
+      const parsed = await decryptJson<SessionData>(kvEncrypted, secret);
+      if (parsed) return parsed;
+    }
+  }
+
+  const raw = getCookie(c, SESSION_COOKIE);
+  if (!raw) return null;
+  return decryptJson<SessionData>(raw, secret);
+}
+
 app.get('/api/health', (c) => {
   return c.json({ ok: true, configured: isConfigured(c.env) });
 });
@@ -84,16 +107,11 @@ app.get('/api/health', (c) => {
 // Auth: check current user
 app.get('/api/auth/me', async (c) => {
   const configured = isConfigured(c.env);
-  if (!configured) {
+  if (!configured || !c.env.SESSION_SECRET) {
     return c.json({ authenticated: false, configured: false, user: null });
   }
 
-  const raw = getCookie(c, SESSION_COOKIE);
-  if (!raw || !c.env.SESSION_SECRET) {
-    return c.json({ authenticated: false, configured: true, user: null });
-  }
-
-  const session = await decryptJson<SessionData>(raw, c.env.SESSION_SECRET);
+  const session = await loadSession(c, c.env, c.env.SESSION_SECRET);
   if (!session) {
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
     return c.json({ authenticated: false, configured: true, user: null });
@@ -204,42 +222,43 @@ app.get('/api/auth/callback', async (c) => {
     },
   };
 
-  await saveSessionCookie(c, session, c.env.SESSION_SECRET!);
+  await saveSession(c, c.env, session, c.env.SESSION_SECRET!);
   return c.redirect('/');
 });
 
 // Auth: logout
-app.post('/api/auth/logout', (c) => {
+app.post('/api/auth/logout', async (c) => {
+  if (c.env.MAIL_KV) {
+    await c.env.MAIL_KV.delete(KV_SESSION_KEY);
+  }
   deleteCookie(c, SESSION_COOKIE, { path: '/' });
   return c.json({ ok: true });
 });
 
 // Auth middleware for all /api/gmail/* routes
 app.use('/api/gmail/*', async (c, next) => {
-  if (!isConfigured(c.env)) {
+  if (!isConfigured(c.env) || !c.env.SESSION_SECRET) {
     return c.json({ error: 'Server is not configured' }, 500);
   }
 
-  const raw = getCookie(c, SESSION_COOKIE);
-  if (!raw) {
-    return c.json({ error: 'Unauthorized' }, 401);
-  }
-
-  const decrypted = await decryptJson<SessionData>(raw, c.env.SESSION_SECRET!);
+  const decrypted = await loadSession(c, c.env, c.env.SESSION_SECRET);
   if (!decrypted) {
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
-    return c.json({ error: 'Invalid session' }, 401);
+    return c.json({ error: 'Unauthorized' }, 401);
   }
 
   try {
     const { session, refreshed } = await ensureValidSession(decrypted, c.env);
     if (refreshed) {
-      await saveSessionCookie(c, session, c.env.SESSION_SECRET!);
+      await saveSession(c, c.env, session, c.env.SESSION_SECRET);
     }
     c.set('session', session);
     await next();
   } catch (err) {
     if (err instanceof GmailAuthError) {
+      if (c.env.MAIL_KV) {
+        await c.env.MAIL_KV.delete(KV_SESSION_KEY);
+      }
       deleteCookie(c, SESSION_COOKIE, { path: '/' });
       return c.json({ error: err.message }, 401);
     }

@@ -2,6 +2,7 @@ export interface AppEnv extends Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   SESSION_SECRET?: string;
+  MAIL_KV?: KVNamespace;
 }
 
 export interface UserProfile {
