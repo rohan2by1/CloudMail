@@ -50,7 +50,7 @@ function buildSandboxedHtml(html: string): string {
     overflow-x: auto;
   }
   img { max-width: 100%; height: auto; }
-  a { color: #b45309; }
+  a { color: #475569; }
 </style>
 </head>
 <body>${html}</body>
@@ -80,7 +80,7 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
           <button
             type="button"
             onClick={onBack}
-            className="mr-0.5 flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 lg:hidden dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+            className="mr-0.5 flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 lg:hidden dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
             aria-label="Back to message list"
             title="Back to list"
           >
@@ -92,7 +92,7 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
             disabled={busyAction !== null}
             onClick={() => void runAction('archive')}
             aria-label="Archive message"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50 sm:min-h-9 sm:min-w-0 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:active:bg-zinc-700"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 disabled:opacity-50 sm:min-h-9 sm:min-w-0 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:active:bg-zinc-700"
             title="Archive (E)"
           >
             <Archive aria-hidden="true" className="h-3.5 w-3.5" />
@@ -104,7 +104,7 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
             disabled={busyAction !== null}
             onClick={() => void runAction(isTrash ? 'untrash' : 'trash')}
             aria-label={isTrash ? 'Restore message from trash' : 'Move message to trash'}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-red-50 hover:text-red-700 active:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50 sm:min-h-9 sm:min-w-0 dark:text-zinc-300 dark:hover:bg-red-950/50 dark:hover:text-red-300 dark:active:bg-red-950"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-rose-900/10 hover:text-rose-900/80 active:bg-rose-900/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700/50 disabled:opacity-50 sm:min-h-9 sm:min-w-0 dark:text-zinc-300 dark:hover:bg-rose-950/40 dark:hover:text-rose-200/80 dark:active:bg-rose-950/60"
             title={isTrash ? 'Restore' : 'Trash (#)'}
           >
             <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
@@ -118,7 +118,7 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
             disabled={busyAction !== null}
             onClick={() => void runAction(message.isUnread ? 'markRead' : 'markUnread')}
             aria-label={message.isUnread ? 'Mark as read' : 'Mark as unread'}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50 sm:min-h-9 sm:min-w-0 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:active:bg-zinc-700"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 disabled:opacity-50 sm:min-h-9 sm:min-w-0 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:active:bg-zinc-700"
             title={message.isUnread ? 'Mark read' : 'Mark unread'}
           >
             {message.isUnread ? (
@@ -137,14 +137,14 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
             onClick={() => void runAction(message.isStarred ? 'unstar' : 'star')}
             aria-pressed={message.isStarred}
             aria-label={message.isStarred ? 'Remove star' : 'Star message'}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50 sm:min-h-9 sm:min-w-9 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 disabled:opacity-50 sm:min-h-9 sm:min-w-9 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
             title={message.isStarred ? 'Unstar (S)' : 'Star (S)'}
           >
             <Star
               aria-hidden="true"
               className={`h-4 w-4 transition-colors ${
                 message.isStarred
-                  ? 'fill-amber-400 text-amber-700 dark:fill-amber-400 dark:text-amber-400'
+                  ? 'fill-amber-600/35 text-amber-900/75 dark:fill-amber-300/30 dark:text-amber-200/80'
                   : 'text-slate-500 dark:text-zinc-400'
               }`}
             />
@@ -154,7 +154,7 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
         <button
           type="button"
           onClick={() => onReply(message)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 active:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 sm:min-h-9 dark:focus-visible:ring-offset-zinc-950"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-slate-800 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-slate-700 active:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 sm:min-h-9 dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-300 dark:focus-visible:ring-zinc-400 dark:focus-visible:ring-offset-zinc-950"
         >
           <Reply aria-hidden="true" className="h-3.5 w-3.5" />
           Reply
@@ -220,7 +220,7 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
                   <a
                     key={att.attachmentId}
                     href={href}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:border-amber-500 hover:bg-amber-50/60 hover:text-amber-800 active:bg-amber-100/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-9 sm:px-2.5 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:border-amber-400 dark:hover:bg-zinc-700 dark:active:bg-zinc-600"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 sm:min-h-9 sm:px-2.5 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:border-zinc-500 dark:hover:bg-zinc-700 dark:active:bg-zinc-600 dark:focus-visible:ring-zinc-400"
                   >
                     <Download
                       aria-hidden="true"

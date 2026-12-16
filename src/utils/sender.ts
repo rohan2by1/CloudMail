@@ -1,10 +1,10 @@
 const AVATAR_PALETTE = [
-  'bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-300',
-  'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300',
-  'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300',
-  'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
-  'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
-  'bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-300',
+  'bg-stone-200/80 text-stone-700 dark:bg-stone-700/40 dark:text-stone-300',
+  'bg-slate-200/80 text-slate-700 dark:bg-slate-700/40 dark:text-slate-300',
+  'bg-zinc-200/80 text-zinc-700 dark:bg-zinc-700/45 dark:text-zinc-300',
+  'bg-amber-900/10 text-stone-700 dark:bg-amber-200/10 dark:text-stone-300',
+  'bg-emerald-900/10 text-emerald-900/75 dark:bg-emerald-300/10 dark:text-emerald-200/75',
+  'bg-rose-900/10 text-rose-900/75 dark:bg-rose-300/10 dark:text-rose-200/75',
 ];
 
 /** Returns a deterministic Tailwind color class pair for a sender's avatar. */

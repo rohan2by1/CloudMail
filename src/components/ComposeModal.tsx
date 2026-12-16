@@ -129,7 +129,7 @@ export function ComposeModal({ draft, fromEmail, onClose, onSent }: ComposeModal
           <button
             type="button"
             onClick={onClose}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-9 sm:min-w-9 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:active:bg-zinc-700"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:min-h-9 sm:min-w-9 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:active:bg-zinc-700"
             aria-label="Close compose window"
           >
             <X aria-hidden="true" className="h-4 w-4" />
@@ -149,7 +149,7 @@ export function ComposeModal({ draft, fromEmail, onClose, onSent }: ComposeModal
               <div
                 id="compose-error"
                 role="alert"
-                className="mx-4 mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 sm:mx-5 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300"
+                className="mx-4 mt-3 rounded-lg border border-rose-900/20 bg-rose-900/5 px-3 py-2 text-xs font-medium text-rose-900/80 sm:mx-5 dark:border-rose-300/20 dark:bg-rose-950/30 dark:text-rose-200/80"
               >
                 {error}
               </div>
@@ -176,7 +176,7 @@ export function ComposeModal({ draft, fromEmail, onClose, onSent }: ComposeModal
                   aria-invalid={Boolean(error && !to.trim())}
                   aria-describedby={error ? 'compose-error' : undefined}
                   placeholder="recipient@example.com"
-                  className="min-h-9 flex-1 rounded bg-transparent px-1 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-100 dark:placeholder:text-zinc-400"
+                  className="min-h-9 flex-1 rounded bg-transparent px-1 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-400"
                   autoFocus
                 />
               </div>
@@ -195,7 +195,7 @@ export function ComposeModal({ draft, fromEmail, onClose, onSent }: ComposeModal
                   onChange={(e) => setCc(e.target.value)}
                   onFocus={handleFieldFocus}
                   placeholder="Optional"
-                  className="min-h-9 flex-1 rounded bg-transparent px-1 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-100 dark:placeholder:text-zinc-400"
+                  className="min-h-9 flex-1 rounded bg-transparent px-1 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-400"
                 />
               </div>
 
@@ -213,7 +213,7 @@ export function ComposeModal({ draft, fromEmail, onClose, onSent }: ComposeModal
                   onChange={(e) => setSubject(e.target.value)}
                   onFocus={handleFieldFocus}
                   placeholder="Subject"
-                  className="min-h-9 flex-1 rounded bg-transparent px-1 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-100 dark:placeholder:text-zinc-400"
+                  className="min-h-9 flex-1 rounded bg-transparent px-1 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-400"
                 />
               </div>
             </div>
@@ -238,7 +238,7 @@ export function ComposeModal({ draft, fromEmail, onClose, onSent }: ComposeModal
                 }}
                 rows={7}
                 placeholder="Write your message..."
-                className="min-h-[140px] w-full resize-y rounded bg-transparent p-1 text-sm leading-relaxed text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-[220px] dark:text-zinc-100 dark:placeholder:text-zinc-400"
+                className="min-h-[140px] w-full resize-y rounded bg-transparent p-1 text-sm leading-relaxed text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:min-h-[220px] dark:text-zinc-100 dark:placeholder:text-zinc-400"
               />
             </div>
           </div>
@@ -254,14 +254,14 @@ export function ComposeModal({ draft, fromEmail, onClose, onSent }: ComposeModal
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-11 rounded-lg px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/80 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-9 sm:px-3.5 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:active:bg-zinc-700"
+                className="min-h-11 rounded-lg px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/80 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:min-h-9 sm:px-3.5 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:active:bg-zinc-700"
               >
                 Discard
               </button>
               <button
                 type="submit"
                 disabled={sending}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 active:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 disabled:opacity-50 sm:min-h-9 dark:focus-visible:ring-offset-zinc-900"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-700 active:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 disabled:opacity-50 sm:min-h-9 dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-300 dark:focus-visible:ring-zinc-400 dark:focus-visible:ring-offset-zinc-900"
               >
                 <Send aria-hidden="true" className="h-3.5 w-3.5" />
                 {sending ? 'Sending...' : 'Send'}

@@ -503,7 +503,7 @@ export default function App() {
         <div role="status" className="flex flex-col items-center gap-3 text-center">
           <CloudMailIcon size="lg" />
           <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-zinc-400">
-            <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-amber-600 dark:text-amber-400" />
+            <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-slate-700 dark:text-zinc-300" />
             Loading CloudMail workspace...
           </div>
         </div>
@@ -543,7 +543,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-9 sm:min-w-9 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:active:bg-zinc-700"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:min-h-9 sm:min-w-9 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:active:bg-zinc-700"
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
@@ -563,14 +563,14 @@ export default function App() {
           {authError && (
             <div
               role="alert"
-              className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300"
+              className="mt-4 rounded-lg border border-rose-900/20 bg-rose-900/5 px-3 py-2 text-xs text-rose-900/80 dark:border-rose-300/20 dark:bg-rose-950/30 dark:text-rose-200/80"
             >
               Sign-in error: <span className="font-semibold">{authError}</span>
             </div>
           )}
 
           {!auth?.configured ? (
-            <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="mt-5 rounded-lg border border-stone-300 bg-stone-100/80 p-3.5 text-xs leading-relaxed text-stone-800 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200">
               <div className="font-semibold">OAuth credentials required</div>
               <p className="mt-1">
                 Configure <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, and{' '}
@@ -580,7 +580,7 @@ export default function App() {
           ) : (
             <a
               href="/api/auth/login"
-              className="mt-6 flex min-h-11 w-full items-center justify-center rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400 active:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
+              className="mt-6 flex min-h-11 w-full items-center justify-center rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-700 active:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-300 dark:focus-visible:ring-zinc-400 dark:focus-visible:ring-offset-zinc-900"
             >
               Sign in with Google
             </a>
@@ -617,18 +617,18 @@ export default function App() {
           setActiveFolder(folder.id);
           if (isMobileSheet) closeMobileNav();
         }}
-        className={`relative flex w-full items-center rounded-lg text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+        className={`relative flex w-full items-center rounded-lg text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 ${
           isMobileSheet ? 'min-h-11 px-3 py-2' : 'min-h-9 px-2.5 py-1.5'
         } ${collapsed ? 'justify-center' : 'justify-between'} ${
           active
-            ? 'bg-amber-50 font-semibold text-amber-800 active:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:active:bg-amber-500/25'
+            ? 'bg-slate-200/75 font-semibold text-slate-900 active:bg-slate-200 dark:bg-zinc-800 dark:text-zinc-100 dark:active:bg-zinc-700'
             : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-950 active:bg-slate-200 dark:text-zinc-300 dark:hover:bg-zinc-800/70 dark:hover:text-white dark:active:bg-zinc-800'
         }`}
       >
         {active && (
           <span
             aria-hidden="true"
-            className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-r bg-amber-500 dark:bg-amber-400"
+            className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-r bg-slate-700 dark:bg-zinc-300"
           />
         )}
         <span className={`flex items-center ${collapsed ? '' : 'gap-2.5 pl-1'}`}>
@@ -636,14 +636,14 @@ export default function App() {
             aria-hidden="true"
             className={`h-4 w-4 shrink-0 ${
               active
-                ? 'text-amber-700 dark:text-amber-300'
+                ? 'text-slate-900 dark:text-zinc-100'
                 : 'text-slate-600 dark:text-zinc-400'
             }`}
           />
           {!collapsed && <span>{folder.label}</span>}
         </span>
         {!collapsed && showUnreadBadge && (
-          <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-slate-950">
+          <span className="rounded-full bg-slate-700 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-white dark:bg-zinc-300 dark:text-zinc-950">
             {unreadCount}
           </span>
         )}
@@ -655,7 +655,7 @@ export default function App() {
     <div className="flex h-full min-w-0 bg-white text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-amber-500 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-slate-950 focus:outline-none focus:ring-2 focus:ring-amber-300"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-slate-800 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:outline-none focus:ring-2 focus:ring-slate-400 dark:focus:bg-zinc-200 dark:focus:text-zinc-950"
       >
         Skip to mail content
       </a>
@@ -687,7 +687,7 @@ export default function App() {
             aria-expanded={!sidebarCollapsed}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:active:bg-zinc-700"
+            className="flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:active:bg-zinc-700"
           >
             {sidebarCollapsed ? (
               <PanelLeftOpen aria-hidden="true" className="h-4 w-4" />
@@ -719,7 +719,7 @@ export default function App() {
           }
           aria-label={sidebarCollapsed ? 'Compose new message' : undefined}
           title={sidebarCollapsed ? 'New Message (C)' : undefined}
-          className={`mt-3 flex min-h-10 w-full items-center rounded-xl bg-amber-500 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 active:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
+          className={`mt-3 flex min-h-10 w-full items-center rounded-xl bg-slate-800 text-xs font-semibold text-white transition-colors hover:bg-slate-700 active:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-300 dark:focus-visible:ring-zinc-400 dark:focus-visible:ring-offset-zinc-900 ${
             sidebarCollapsed ? 'justify-center p-2' : 'justify-between px-3.5 py-2'
           }`}
         >
@@ -728,7 +728,7 @@ export default function App() {
             {!sidebarCollapsed && <span>New Message</span>}
           </span>
           {!sidebarCollapsed && (
-            <kbd className="rounded bg-amber-600/25 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-950">
+            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-200 dark:bg-zinc-300 dark:text-zinc-900">
               C
             </kbd>
           )}
@@ -773,7 +773,7 @@ export default function App() {
                 onClick={() => void handleLockNow()}
                 aria-label={sidebarCollapsed ? 'Lock workspace' : undefined}
                 title={sidebarCollapsed ? 'Lock workspace' : undefined}
-                className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
+                className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
                   sidebarCollapsed ? 'justify-center p-2' : 'justify-between px-2.5 py-2'
                 }`}
               >
@@ -788,14 +788,14 @@ export default function App() {
                 onClick={() => setPinSettingsOpen(true)}
                 aria-label={sidebarCollapsed ? 'PIN lock settings' : undefined}
                 title={sidebarCollapsed ? 'PIN lock settings' : undefined}
-                className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
+                className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
                   sidebarCollapsed ? 'justify-center p-2' : 'justify-between px-2.5 py-2'
                 }`}
               >
                 <span className="flex items-center gap-2">
                   <ShieldCheck
                     aria-hidden="true"
-                    className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                    className="h-3.5 w-3.5 shrink-0 text-slate-700 dark:text-zinc-300"
                   />
                   {!sidebarCollapsed && <span>PIN settings</span>}
                 </span>
@@ -807,7 +807,7 @@ export default function App() {
               onClick={() => setPinSettingsOpen(true)}
               aria-label={sidebarCollapsed ? 'Set PIN lock' : undefined}
               title={sidebarCollapsed ? 'Set PIN lock' : undefined}
-              className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
+              className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
                 sidebarCollapsed ? 'justify-center p-2' : 'justify-between px-2.5 py-2'
               }`}
             >
@@ -823,7 +823,7 @@ export default function App() {
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-            className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
+            className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
               sidebarCollapsed ? 'justify-center p-2' : 'justify-between px-2.5 py-2'
             }`}
           >
@@ -867,7 +867,7 @@ export default function App() {
                 type="button"
                 onClick={closeMobileNav}
                 aria-label="Close navigation menu"
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -886,7 +886,7 @@ export default function App() {
                 setMobileNavOpen(false);
                 setComposeDraft({ title: 'New Message', to: '', subject: '', body: '' });
               }}
-              className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-3.5 py-2.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 active:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-800 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-700 active:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-300 dark:focus-visible:ring-zinc-400"
             >
               <PenSquare aria-hidden="true" className="h-4 w-4" />
               New Message
@@ -917,7 +917,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => void handleLockNow()}
-                    className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+                    className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
                   >
                     <span className="flex items-center gap-2">
                       <Lock aria-hidden="true" className="h-4 w-4" />
@@ -930,12 +930,12 @@ export default function App() {
                       setMobileNavOpen(false);
                       setPinSettingsOpen(true);
                     }}
-                    className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+                    className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
                   >
                     <span className="flex items-center gap-2">
                       <ShieldCheck
                         aria-hidden="true"
-                        className="h-4 w-4 text-amber-600 dark:text-amber-400"
+                        className="h-4 w-4 text-slate-700 dark:text-zinc-300"
                       />
                       PIN settings
                     </span>
@@ -948,7 +948,7 @@ export default function App() {
                     setMobileNavOpen(false);
                     setPinSettingsOpen(true);
                   }}
-                  className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+                  className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
                 >
                   <span className="flex items-center gap-2">
                     <Lock aria-hidden="true" className="h-4 w-4" />
@@ -960,7 +960,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-                className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+                className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
               >
                 <span className="flex items-center gap-2">
                   {theme === 'dark' ? (
@@ -993,7 +993,7 @@ export default function App() {
               aria-expanded={mobileNavOpen}
               aria-controls="mobile-nav-drawer"
               aria-label="Open navigation menu"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
             >
               <Menu aria-hidden="true" className="h-4 w-4" />
               <span>Menu</span>
@@ -1008,7 +1008,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleLockNow()}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
                 aria-label="Lock workspace"
                 title="Lock workspace"
               >
@@ -1018,7 +1018,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
             >
@@ -1033,7 +1033,7 @@ export default function App() {
               onClick={() =>
                 setComposeDraft({ title: 'New Message', to: '', subject: '', body: '' })
               }
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-amber-500 px-3 text-xs font-semibold text-slate-950 hover:bg-amber-400 active:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-slate-800 px-3 text-xs font-semibold text-white hover:bg-slate-700 active:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-300 dark:focus-visible:ring-zinc-400"
               aria-label="Compose new message"
               title="Compose"
             >
@@ -1051,7 +1051,7 @@ export default function App() {
               e.preventDefault();
               setSearchQuery(searchInput);
             }}
-            className="flex min-h-11 flex-1 items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 transition-colors focus-within:border-amber-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-amber-500/20 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:border-amber-400 dark:focus-within:bg-zinc-900"
+            className="flex min-h-11 flex-1 items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 transition-colors focus-within:border-slate-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-slate-500/20 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:border-zinc-400 dark:focus-within:bg-zinc-900"
           >
             <label htmlFor="mail-search" className="sr-only">
               Search mail
@@ -1076,7 +1076,7 @@ export default function App() {
                   setSearchInput('');
                   setSearchQuery('');
                 }}
-                className="flex min-h-9 min-w-9 items-center justify-center rounded text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-7 sm:min-w-7 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
+                className="flex min-h-9 min-w-9 items-center justify-center rounded text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:min-h-7 sm:min-w-7 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
                 aria-label="Clear search"
               >
                 <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -1092,7 +1092,7 @@ export default function App() {
             type="button"
             onClick={() => void loadMessages()}
             disabled={loadingList}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-transparent text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50 sm:min-h-9 sm:min-w-9 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:active:bg-zinc-700"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-transparent text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 disabled:opacity-50 sm:min-h-9 sm:min-w-9 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:active:bg-zinc-700"
             aria-label="Refresh messages"
             title="Refresh (R)"
           >
@@ -1116,7 +1116,7 @@ export default function App() {
               </h1>
             )}
             {searchQuery && (
-              <span className="max-w-[140px] truncate rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+              <span className="max-w-[140px] truncate rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
                 “{searchQuery}”
               </span>
             )}
@@ -1131,7 +1131,7 @@ export default function App() {
               type="button"
               aria-pressed={listFilter === 'all'}
               onClick={() => setListFilter('all')}
-              className={`min-h-9 rounded-md px-3 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-7 sm:px-2.5 ${
+              className={`min-h-9 rounded-md px-3 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:min-h-7 sm:px-2.5 ${
                 listFilter === 'all'
                   ? 'bg-white text-slate-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-50'
                   : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
@@ -1143,7 +1143,7 @@ export default function App() {
               type="button"
               aria-pressed={listFilter === 'unread'}
               onClick={() => setListFilter('unread')}
-              className={`min-h-9 rounded-md px-3 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-7 sm:px-2.5 ${
+              className={`min-h-9 rounded-md px-3 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:min-h-7 sm:px-2.5 ${
                 listFilter === 'unread'
                   ? 'bg-white text-slate-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-50'
                   : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
@@ -1158,14 +1158,14 @@ export default function App() {
         {listError && messages.length > 0 && (
           <div
             role="alert"
-            className="m-3 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-200"
+            className="m-3 flex items-center justify-between gap-2 rounded-lg border border-rose-900/20 bg-rose-900/5 px-3 py-2 text-xs text-rose-900/80 dark:border-rose-300/20 dark:bg-rose-950/30 dark:text-rose-200/80"
           >
             <span className="min-w-0 flex-1 break-words">{listError}</span>
             <button
               type="button"
               onClick={() => setListError(null)}
               aria-label="Dismiss error"
-              className="flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded text-red-700 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:text-red-300 dark:hover:bg-red-900/60"
+              className="flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded text-rose-900/80 hover:bg-rose-900/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700/50 dark:text-rose-200/80 dark:hover:bg-rose-950/40"
             >
               <X aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
@@ -1199,7 +1199,7 @@ export default function App() {
               role="alert"
               className="flex h-64 flex-col items-center justify-center p-6 text-center"
             >
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-rose-900/5 text-rose-900/80 dark:bg-rose-950/30 dark:text-rose-200/80">
                 <AlertCircle aria-hidden="true" className="h-5 w-5" />
               </div>
               <p className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
@@ -1211,7 +1211,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void loadMessages()}
-                className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
               >
                 <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
                 Try again
@@ -1244,7 +1244,7 @@ export default function App() {
                     setSearchInput('');
                     setSearchQuery('');
                   }}
-                  className="mt-4 min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                  className="mt-4 min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                 >
                   {searchQuery ? 'Clear search' : 'Show all messages'}
                 </button>
@@ -1252,7 +1252,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void loadMessages()}
-                  className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                  className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                 >
                   <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
                   Refresh folder
@@ -1270,7 +1270,7 @@ export default function App() {
                     key={msg.id}
                     className={`flex items-stretch border-l-2 transition-colors duration-150 ${
                       isSelected
-                        ? 'border-l-amber-500 bg-amber-50/70 dark:border-l-amber-400 dark:bg-amber-500/10'
+                        ? 'border-l-slate-700 bg-slate-100/80 dark:border-l-zinc-300 dark:bg-zinc-800/50'
                         : 'border-l-transparent bg-white hover:bg-slate-50 dark:bg-zinc-950 dark:hover:bg-zinc-900/60'
                     }`}
                   >
@@ -1278,7 +1278,7 @@ export default function App() {
                       type="button"
                       aria-current={isSelected ? 'true' : undefined}
                       onClick={() => void handleSelectMessage(msg)}
-                      className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3.5 text-left active:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 dark:active:bg-zinc-900"
+                      className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3.5 text-left active:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 dark:active:bg-zinc-900"
                     >
                       {/* Sender Avatar */}
                       <div className="relative mt-0.5 shrink-0" aria-hidden="true">
@@ -1290,7 +1290,7 @@ export default function App() {
                           {getSenderInitials(senderName)}
                         </div>
                         {msg.isUnread && (
-                          <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:bg-amber-400 dark:ring-zinc-950" />
+                          <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-slate-700 ring-2 ring-white dark:bg-zinc-300 dark:ring-zinc-950" />
                         )}
                       </div>
 
@@ -1333,7 +1333,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => void handleAction(msg.id, 'archive')}
-                        className="hidden min-h-8 min-w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:flex dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                        className="hidden min-h-8 min-w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 sm:flex dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                         aria-label={`Archive ${msg.subject || 'message'}`}
                         title="Archive"
                       >
@@ -1343,7 +1343,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => void handleAction(msg.id, isTrash ? 'untrash' : 'trash')}
-                        className="hidden min-h-8 min-w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700 active:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 sm:flex dark:text-zinc-400 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                        className="hidden min-h-8 min-w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-rose-900/10 hover:text-rose-900/80 active:bg-rose-900/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700/50 sm:flex dark:text-zinc-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-200/80"
                         aria-label={
                           isTrash
                             ? `Restore ${msg.subject || 'message'}`
@@ -1359,7 +1359,7 @@ export default function App() {
                         onClick={() =>
                           void handleAction(msg.id, msg.isStarred ? 'unstar' : 'star')
                         }
-                        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-amber-700 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 sm:min-h-8 sm:min-w-8 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-amber-400"
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-stone-800 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 sm:min-h-8 sm:min-w-8 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 dark:focus-visible:ring-zinc-400"
                         aria-label={
                           msg.isStarred
                             ? `Remove star from ${msg.subject || 'message'}`
@@ -1372,7 +1372,7 @@ export default function App() {
                           aria-hidden="true"
                           className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${
                             msg.isStarred
-                              ? 'fill-amber-400 text-amber-700 dark:fill-amber-400 dark:text-amber-400'
+                              ? 'fill-amber-600/35 text-amber-900/75 dark:fill-amber-300/30 dark:text-amber-200/80'
                               : ''
                           }`}
                         />
@@ -1390,7 +1390,7 @@ export default function App() {
                 type="button"
                 onClick={() => void loadMessages({ pageToken: nextPageToken, append: true })}
                 disabled={loadingList}
-                className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-50 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 disabled:opacity-50 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
               >
                 {loadingList ? 'Loading more messages...' : 'Load more'}
               </button>
@@ -1415,7 +1415,7 @@ export default function App() {
           >
             <RefreshCw
               aria-hidden="true"
-              className="h-4 w-4 animate-spin text-amber-600 dark:text-amber-400"
+              className="h-4 w-4 animate-spin text-slate-700 dark:text-zinc-300"
             />
             Loading message...
           </div>
