@@ -1,23 +1,6 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-  --cm-primary: #2563eb;
-  --cm-primary-hover: #1d4ed8;
-  --cm-accent: #dc2626;
-  --cm-muted: #f1f5fd;
-  --cm-border: #e2e8f0;
-  --cm-ring: #2563eb;
-}
-
-.dark {
-  --cm-primary: #3b82f6;
-  --cm-primary-hover: #2563eb;
-  --cm-muted: #18181b;
-  --cm-border: #27272a;
-  --cm-ring: #3b82f6;
-}
-
 @layer base {
   html,
   body,
@@ -28,14 +11,30 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* R-39: Pointer cursor on enabled interactive controls, not-allowed on disabled */
+  a[href],
   button,
-  a,
+  summary,
   select,
-  [role="button"] {
+  label[for],
+  label:has(> input[type="checkbox"], > input[type="radio"]),
+  [role="button"],
+  [role="link"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"] {
     cursor: pointer;
   }
 
-  button:disabled {
+  :disabled,
+  [aria-disabled="true"] {
     cursor: not-allowed;
   }
 
@@ -54,7 +53,7 @@
   }
 
   .dark ::-webkit-scrollbar-thumb {
-    background: #27272a;
+    background: #3f3f46;
   }
 
   ::-webkit-scrollbar-thumb:hover {
@@ -62,7 +61,7 @@
   }
 
   .dark ::-webkit-scrollbar-thumb:hover {
-    background: #3f3f46;
+    background: #52525b;
   }
 }
 
@@ -77,8 +76,10 @@
   }
 }
 
-.animate-cm-pop {
-  animation: cm-pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+@media (prefers-reduced-motion: no-preference) {
+  .animate-cm-pop {
+    animation: cm-pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

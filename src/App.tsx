@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Archive,
-  ChevronRight,
   FileText,
   Inbox,
   Mail,
+  Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   PenSquare,
   RefreshCw,
   Search,
@@ -36,15 +38,20 @@ import type {
 } from './types';
 import { formatSender, getAvatarTone, getSenderInitials } from './utils/sender';
 
-const FOLDERS = [
+const MAIL_FOLDERS = [
   { id: 'INBOX', label: 'Inbox', icon: Inbox },
   { id: 'STARRED', label: 'Starred', icon: Star },
   { id: 'SENT', label: 'Sent', icon: Send },
   { id: 'DRAFT', label: 'Drafts', icon: FileText },
   { id: 'ALL', label: 'All Mail', icon: Mail },
+] as const;
+
+const MANAGE_FOLDERS = [
   { id: 'TRASH', label: 'Trash', icon: Trash2 },
   { id: 'SPAM', label: 'Spam', icon: AlertCircle },
 ] as const;
+
+const ALL_FOLDERS = [...MAIL_FOLDERS, ...MANAGE_FOLDERS];
 
 function formatShortDate(internalDate: string, fallback: string): string {
   const ms = Number(internalDate);
@@ -82,6 +89,9 @@ export default function App() {
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
   const [messages, setMessages] = useState<MessageSummary[]>([]);
   const [nextPageToken, setNextPageToken] = useState<string | null>(null);
   const [loadingList, setLoadingList] = useState(false);
@@ -98,6 +108,49 @@ export default function App() {
   });
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerCloseRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+
+  const closeMobileNav = useCallback(() => {
+    setMobileNavOpen(false);
+    requestAnimationFrame(() => {
+      mobileMenuTriggerRef.current?.focus();
+    });
+  }, []);
+
+  // Manage mobile drawer keyboard navigation (Escape + Tab focus trap)
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    mobileDrawerCloseRef.current?.focus();
+
+    function onDrawerKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMobileNav();
+        return;
+      }
+      if (e.key !== 'Tab' || !mobileDrawerRef.current) return;
+      const focusable = Array.from(
+        mobileDrawerRef.current.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    window.addEventListener('keydown', onDrawerKeyDown);
+    return () => window.removeEventListener('keydown', onDrawerKeyDown);
+  }, [mobileNavOpen, closeMobileNav]);
 
   const loadAuth = useCallback(async () => {
     setAuthLoading(true);
@@ -162,6 +215,7 @@ export default function App() {
   const handleSelectMessage = useCallback(async (msg: MessageSummary) => {
     setSelectedId(msg.id);
     setLoadingDetail(true);
+    setListError(null);
     try {
       const detail = await fetchMessageDetail(msg.id);
       setSelectedMessage(detail);
@@ -173,6 +227,8 @@ export default function App() {
         setSelectedMessage((prev) => (prev ? { ...prev, isUnread: false } : prev));
       }
     } catch (err) {
+      setSelectedId(null);
+      setSelectedMessage(null);
       setListError(err instanceof Error ? err.message : 'Failed to open message');
     } finally {
       setLoadingDetail(false);
@@ -181,48 +237,55 @@ export default function App() {
 
   const handleAction = useCallback(
     async (id: string, action: MessageAction) => {
-      await modifyMessage(id, action);
+      setListError(null);
+      try {
+        await modifyMessage(id, action);
 
-      if (action === 'archive' || action === 'trash' || action === 'untrash') {
-        setMessages((prev) => prev.filter((m) => m.id !== id));
-        if (selectedId === id) {
-          setSelectedId(null);
-          setSelectedMessage(null);
+        if (action === 'archive' || action === 'trash' || action === 'untrash') {
+          setMessages((prev) => prev.filter((m) => m.id !== id));
+          if (selectedId === id) {
+            setSelectedId(null);
+            setSelectedMessage(null);
+          }
+          return;
         }
-        return;
-      }
 
-      setMessages((prev) =>
-        prev.map((m) => {
-          if (m.id !== id) return m;
-          if (action === 'markRead') return { ...m, isUnread: false };
-          if (action === 'markUnread') return { ...m, isUnread: true };
-          if (action === 'star') return { ...m, isStarred: true };
-          if (action === 'unstar') return { ...m, isStarred: false };
-          return m;
-        })
-      );
+        setMessages((prev) =>
+          prev.map((m) => {
+            if (m.id !== id) return m;
+            if (action === 'markRead') return { ...m, isUnread: false };
+            if (action === 'markUnread') return { ...m, isUnread: true };
+            if (action === 'star') return { ...m, isStarred: true };
+            if (action === 'unstar') return { ...m, isStarred: false };
+            return m;
+          })
+        );
 
-      if (selectedMessage?.id === id) {
-        setSelectedMessage((prev) => {
-          if (!prev) return prev;
-          if (action === 'markRead') return { ...prev, isUnread: false };
-          if (action === 'markUnread') return { ...prev, isUnread: true };
-          if (action === 'star') return { ...prev, isStarred: true };
-          if (action === 'unstar') return { ...prev, isStarred: false };
-          return prev;
-        });
+        if (selectedMessage?.id === id) {
+          setSelectedMessage((prev) => {
+            if (!prev) return prev;
+            if (action === 'markRead') return { ...prev, isUnread: false };
+            if (action === 'markUnread') return { ...prev, isUnread: true };
+            if (action === 'star') return { ...prev, isStarred: true };
+            if (action === 'unstar') return { ...prev, isStarred: false };
+            return prev;
+          });
+        }
+      } catch (err) {
+        setListError(err instanceof Error ? err.message : 'Action failed. Try again.');
       }
     },
     [selectedId, selectedMessage?.id]
   );
 
-  // Keyboard shortcuts: c = compose, / = search, r = refresh, j/k = navigate, e = archive, s = star
+  // Keyboard shortcuts: c = compose, / = search, r = refresh, j/k = navigate, e = archive, s = star, # = trash
   useEffect(() => {
     if (!auth?.authenticated) return;
     function onKeyDown(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || composeDraft) return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || composeDraft || mobileNavOpen) {
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (e.key === 'c') {
@@ -253,6 +316,10 @@ export default function App() {
         e.preventDefault();
         const current = messages.find((m) => m.id === selectedId);
         if (current) void handleAction(selectedId, current.isStarred ? 'unstar' : 'star');
+      } else if (e.key === '#' && selectedId) {
+        e.preventDefault();
+        const isTrash = selectedMessage?.labelIds.includes('TRASH');
+        void handleAction(selectedId, isTrash ? 'untrash' : 'trash');
       } else if (e.key === 'Escape' && selectedId) {
         setSelectedId(null);
         setSelectedMessage(null);
@@ -263,9 +330,11 @@ export default function App() {
   }, [
     auth?.authenticated,
     composeDraft,
+    mobileNavOpen,
     loadMessages,
     visibleMessages,
     selectedId,
+    selectedMessage?.labelIds,
     messages,
     handleSelectMessage,
     handleAction,
@@ -290,156 +359,258 @@ export default function App() {
   }
 
   async function handleSwitchAccount(email: string) {
-    const res = await switchAccount(email);
-    setActiveAccountHeader(res.user.email);
-    setSelectedId(null);
-    setSelectedMessage(null);
-    setMessages([]);
-    setAuth((prev) =>
-      prev
-        ? { ...prev, user: res.user, accounts: res.accounts }
-        : { authenticated: true, configured: true, user: res.user, accounts: res.accounts }
-    );
+    setListError(null);
+    try {
+      const res = await switchAccount(email);
+      setActiveAccountHeader(res.user.email);
+      setSelectedId(null);
+      setSelectedMessage(null);
+      setMessages([]);
+      setAuth((prev) =>
+        prev
+          ? { ...prev, user: res.user, accounts: res.accounts }
+          : { authenticated: true, configured: true, user: res.user, accounts: res.accounts }
+      );
+    } catch (err) {
+      setListError(err instanceof Error ? err.message : 'Could not switch account.');
+    }
   }
 
   async function handleRemoveAccount(email?: string) {
-    const res = await logout(email);
-    if (!res.user || res.accounts.length === 0) {
-      setActiveAccountHeader(null);
-      setAuth({
-        authenticated: false,
-        configured: auth?.configured ?? true,
-        user: null,
-        accounts: [],
-      });
-      setMessages([]);
-      setSelectedMessage(null);
-      setSelectedId(null);
-      return;
-    }
+    setListError(null);
+    try {
+      const res = await logout(email);
+      if (!res.user || res.accounts.length === 0) {
+        setActiveAccountHeader(null);
+        setAuth({
+          authenticated: false,
+          configured: auth?.configured ?? true,
+          user: null,
+          accounts: [],
+        });
+        setMessages([]);
+        setSelectedMessage(null);
+        setSelectedId(null);
+        return;
+      }
 
-    setActiveAccountHeader(res.user.email);
-    setSelectedId(null);
-    setSelectedMessage(null);
-    setMessages([]);
-    setAuth((prev) =>
-      prev
-        ? { ...prev, user: res.user, accounts: res.accounts }
-        : { authenticated: true, configured: true, user: res.user, accounts: res.accounts }
-    );
+      setActiveAccountHeader(res.user.email);
+      setSelectedId(null);
+      setSelectedMessage(null);
+      setMessages([]);
+      setAuth((prev) =>
+        prev
+          ? { ...prev, user: res.user, accounts: res.accounts }
+          : { authenticated: true, configured: true, user: res.user, accounts: res.accounts }
+      );
+    } catch (err) {
+      setListError(err instanceof Error ? err.message : 'Could not sign out.');
+    }
   }
 
   if (authLoading) {
     return (
-      <div className="flex h-full items-center justify-center bg-white dark:bg-zinc-950">
-        <div className="flex flex-col items-center gap-3">
+      <main className="flex h-full items-center justify-center bg-white p-6 dark:bg-zinc-950">
+        <div role="status" className="flex flex-col items-center gap-3 text-center">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
-            <Mail className="h-5 w-5" />
+            <Mail aria-hidden="true" className="h-5 w-5" />
           </div>
-          <RefreshCw className="h-4 w-4 animate-spin text-slate-400" />
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-zinc-400">
+            <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400" />
+            Loading CloudMail workspace...
+          </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (!auth?.authenticated || !auth.user) {
     return (
-      <div className="flex min-h-full items-center justify-center bg-slate-50 p-6 dark:bg-zinc-950">
-        <div className="animate-cm-pop w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-7 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex items-center justify-between">
+      <main className="flex min-h-full items-center justify-center bg-slate-50 p-4 sm:p-6 dark:bg-zinc-950">
+        <div className="animate-cm-pop w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
-                <Mail className="h-4.5 w-4.5" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+                <Mail aria-hidden="true" className="h-4 w-4" />
               </div>
               <div>
-                <span className="block text-base font-bold tracking-tight text-slate-950 dark:text-zinc-50">
+                <h1 className="text-base font-bold tracking-tight text-slate-950 dark:text-zinc-50">
                   CloudMail
-                </span>
-                <span className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-                  Fast, distraction-free Gmail
-                </span>
+                </h1>
+                <p className="text-xs font-medium text-slate-600 dark:text-zinc-400">
+                  Gmail web workspace
+                </p>
               </div>
             </div>
 
             <button
               type="button"
               onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-400 dark:hover:bg-zinc-800"
-              aria-label="Toggle theme"
-              title="Toggle theme"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-9 sm:min-w-9 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:active:bg-zinc-700"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === 'dark' ? (
+                <Sun aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <Moon aria-hidden="true" className="h-4 w-4" />
+              )}
             </button>
           </div>
 
-          <p className="mt-4 text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">
-            Connect one or more Google accounts to read, search, and send email with a clean,
-            keyboard-first workspace.
+          <p className="mt-4 text-sm leading-relaxed text-slate-700 dark:text-zinc-300">
+            Connect one or more Google accounts to read, search, and send email in a keyboard-first
+            workspace.
           </p>
-
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {['Multi-account', 'Keyboard-first', 'Edge-hosted'].map((tag) => (
-              <span
-                key={tag}
-                className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
 
           {authError && (
             <div
               role="alert"
-              className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/50 dark:text-red-300"
+              className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300"
             >
               Sign-in error: <span className="font-semibold">{authError}</span>
             </div>
           )}
 
           {!auth?.configured ? (
-            <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
-              <div className="font-semibold">OAuth Credentials Required</div>
+            <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <div className="font-semibold">OAuth credentials required</div>
               <p className="mt-1">
-                Set <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, and{' '}
-                <code>SESSION_SECRET</code>.
+                Configure <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, and{' '}
+                <code>SESSION_SECRET</code> in your worker environment.
               </p>
             </div>
           ) : (
             <a
               href="/api/auth/login"
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
+              className="mt-6 flex min-h-11 w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 active:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
             >
               Sign in with Google
-              <ChevronRight className="h-3.5 w-3.5" />
             </a>
           )}
         </div>
-      </div>
+      </main>
     );
   }
 
-  const activeFolderMeta = FOLDERS.find((f) => f.id === activeFolder);
+  const activeFolderMeta = ALL_FOLDERS.find((f) => f.id === activeFolder);
+  const showingMessageDetail = Boolean(selectedMessage);
+
+  function renderFolderButton(
+    folder: (typeof ALL_FOLDERS)[number],
+    collapsed: boolean,
+    isMobileSheet = false
+  ) {
+    const Icon = folder.icon;
+    const active = activeFolder === folder.id;
+    const showUnreadBadge = folder.id === 'INBOX' && activeFolder === 'INBOX' && unreadCount > 0;
+
+    return (
+      <button
+        key={folder.id}
+        type="button"
+        aria-current={active ? 'page' : undefined}
+        aria-label={
+          collapsed
+            ? `${folder.label}${showUnreadBadge ? ` (${unreadCount} unread)` : ''}`
+            : undefined
+        }
+        title={collapsed ? folder.label : undefined}
+        onClick={() => {
+          setActiveFolder(folder.id);
+          if (isMobileSheet) closeMobileNav();
+        }}
+        className={`relative flex w-full items-center rounded-lg text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+          isMobileSheet ? 'min-h-11 px-3 py-2' : 'min-h-9 px-2.5 py-1.5'
+        } ${collapsed ? 'justify-center' : 'justify-between'} ${
+          active
+            ? 'bg-blue-50 font-semibold text-blue-700 active:bg-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:active:bg-blue-500/25'
+            : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-950 active:bg-slate-200 dark:text-zinc-300 dark:hover:bg-zinc-800/70 dark:hover:text-white dark:active:bg-zinc-800'
+        }`}
+      >
+        {active && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-r bg-blue-600 dark:bg-blue-400"
+          />
+        )}
+        <span className={`flex items-center ${collapsed ? '' : 'gap-2.5 pl-1'}`}>
+          <Icon
+            aria-hidden="true"
+            className={`h-4 w-4 shrink-0 ${
+              active
+                ? 'text-blue-700 dark:text-blue-300'
+                : 'text-slate-600 dark:text-zinc-400'
+            }`}
+          />
+          {!collapsed && <span>{folder.label}</span>}
+        </span>
+        {!collapsed && showUnreadBadge && (
+          <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-white">
+            {unreadCount}
+          </span>
+        )}
+      </button>
+    );
+  }
 
   return (
-    <div className="flex h-full bg-white text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
-      {/* Left Rail: Brand, Accounts, Compose, Folders, Theme Toggle */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-slate-50/70 p-3 sm:flex dark:border-zinc-800/80 dark:bg-zinc-900/50">
-        <div className="mb-2 flex items-center gap-2 px-2 py-1">
-          <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-600 text-white">
-            <Mail className="h-3.5 w-3.5" />
-          </div>
-          <span className="text-sm font-bold tracking-tight text-slate-950 dark:text-zinc-50">
-            CloudMail
-          </span>
+    <div className="flex h-full min-w-0 bg-white text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-blue-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:outline-none focus:ring-2 focus:ring-blue-300"
+      >
+        Skip to mail content
+      </a>
+
+      {/* Tablet & Desktop Left Navigation Rail */}
+      <aside
+        aria-label="Workspace navigation"
+        className={`hidden shrink-0 flex-col border-r border-slate-200 bg-slate-50 p-3 transition-[width] duration-150 md:flex dark:border-zinc-800 dark:bg-zinc-900/60 ${
+          sidebarCollapsed ? 'w-16 items-center px-2' : 'w-56 lg:w-60'
+        }`}
+      >
+        <div
+          className={`mb-2 flex w-full items-center ${
+            sidebarCollapsed ? 'justify-center' : 'justify-between px-1'
+          }`}
+        >
+          {!sidebarCollapsed && (
+            <div className="flex items-center gap-2 py-1">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
+                <Mail aria-hidden="true" className="h-3.5 w-3.5" />
+              </div>
+              <span className="text-sm font-bold tracking-tight text-slate-950 dark:text-zinc-50">
+                CloudMail
+              </span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:active:bg-zinc-700"
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose aria-hidden="true" className="h-4 w-4" />
+            )}
+          </button>
         </div>
 
-        <AccountSwitcher
-          currentUser={auth.user}
-          accounts={auth.accounts}
-          onSwitch={handleSwitchAccount}
-          onRemove={handleRemoveAccount}
-        />
+        <div className="w-full">
+          <AccountSwitcher
+            currentUser={auth.user}
+            accounts={auth.accounts}
+            compact={sidebarCollapsed}
+            onSwitch={handleSwitchAccount}
+            onRemove={handleRemoveAccount}
+          />
+        </div>
 
         <button
           type="button"
@@ -451,146 +622,250 @@ export default function App() {
               body: '',
             })
           }
-          className="mt-3 flex items-center justify-between rounded-xl bg-blue-600 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
+          aria-label={sidebarCollapsed ? 'Compose new message' : undefined}
+          title={sidebarCollapsed ? 'New Message (C)' : undefined}
+          className={`mt-3 flex min-h-10 w-full items-center rounded-xl bg-blue-600 text-xs font-semibold text-white transition-colors hover:bg-blue-700 active:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
+            sidebarCollapsed ? 'justify-center p-2' : 'justify-between px-3.5 py-2'
+          }`}
         >
           <span className="flex items-center gap-2">
-            <PenSquare className="h-3.5 w-3.5" />
-            New Message
+            <PenSquare aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            {!sidebarCollapsed && <span>New Message</span>}
           </span>
-          <kbd className="rounded bg-blue-700/80 px-1.5 py-0.5 font-sans text-[10px] font-medium text-blue-100">
-            C
-          </kbd>
+          {!sidebarCollapsed && (
+            <kbd className="rounded bg-blue-700 px-1.5 py-0.5 font-sans text-[10px] font-medium text-blue-100">
+              C
+            </kbd>
+          )}
         </button>
 
-        <nav aria-label="Mail folders" className="mt-4 flex-1 space-y-0.5">
-          {FOLDERS.map((folder) => {
-            const Icon = folder.icon;
-            const active = activeFolder === folder.id;
-            const showUnreadBadge = folder.id === 'INBOX' && activeFolder === 'INBOX' && unreadCount > 0;
-            return (
-              <button
-                key={folder.id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => setActiveFolder(folder.id)}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                  active
-                    ? 'bg-blue-50 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
-                    : 'text-slate-600 hover:bg-slate-200/50 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-100'
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon
-                    className={`h-4 w-4 ${
-                      active
-                        ? 'text-blue-600 dark:text-blue-400'
-                        : 'text-slate-400 dark:text-zinc-500'
-                    }`}
-                  />
-                  {folder.label}
-                </span>
-                {showUnreadBadge && (
-                  <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-white dark:bg-blue-500">
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <nav aria-label="Mail folders" className="mt-4 w-full flex-1 space-y-4 overflow-y-auto">
+          <div>
+            {!sidebarCollapsed && (
+              <div className="mb-1 px-2.5 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                Mail
+              </div>
+            )}
+            <div className="space-y-0.5">
+              {MAIL_FOLDERS.map((folder) => renderFolderButton(folder, sidebarCollapsed))}
+            </div>
+          </div>
+
+          <div>
+            {!sidebarCollapsed && (
+              <div className="mb-1 px-2.5 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                Manage
+              </div>
+            )}
+            <div className="space-y-0.5">
+              {MANAGE_FOLDERS.map((folder) => renderFolderButton(folder, sidebarCollapsed))}
+            </div>
+          </div>
         </nav>
 
-        <div className="mt-2 space-y-2 border-t border-slate-200/80 pt-2.5 dark:border-zinc-800/80">
-          <div className="flex items-center justify-between px-2 text-[10px] text-slate-400 dark:text-zinc-500">
-            <span>J/K navigate</span>
-            <span>E archive · S star</span>
-          </div>
+        <div className="mt-2 w-full space-y-2 border-t border-slate-200 pt-2.5 dark:border-zinc-800">
+          {!sidebarCollapsed && (
+            <div className="flex items-center justify-between px-2 text-[11px] text-slate-600 dark:text-zinc-400">
+              <span>J/K navigate</span>
+              <span>E archive · S star</span>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            className={`flex min-h-9 w-full items-center rounded-lg text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800 ${
+              sidebarCollapsed ? 'justify-center p-2' : 'justify-between px-2.5 py-2'
+            }`}
           >
             <span className="flex items-center gap-2">
               {theme === 'dark' ? (
-                <Sun className="h-3.5 w-3.5" />
+                <Sun aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
               ) : (
-                <Moon className="h-3.5 w-3.5" />
+                <Moon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
               )}
-              {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              {!sidebarCollapsed && <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
             </span>
           </button>
         </div>
       </aside>
 
-      {/* Middle Pane: Search, Filter & Message List */}
-      <section
-        aria-label="Message list"
-        className={`flex min-h-0 w-full flex-col border-r border-slate-200 bg-white lg:w-[400px] lg:shrink-0 dark:border-zinc-800/80 dark:bg-zinc-950 ${
-          selectedId ? 'hidden lg:flex' : 'flex'
-        }`}
-      >
-        {/* Mobile Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 sm:hidden dark:border-zinc-800/80">
-          <div className="min-w-0 flex-1">
+      {/* Mobile Navigation Drawer (< 768px) */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div
+            aria-hidden="true"
+            onClick={closeMobileNav}
+            className="fixed inset-0 bg-slate-950/50 dark:bg-black/65"
+          />
+          <div
+            ref={mobileDrawerRef}
+            id="mobile-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            className="animate-cm-pop relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-slate-50 p-3 shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
+          >
+            <div className="mb-2 flex items-center justify-between px-1">
+              <div className="flex items-center gap-2">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white">
+                  <Mail aria-hidden="true" className="h-3.5 w-3.5" />
+                </div>
+                <span className="text-sm font-bold tracking-tight text-slate-950 dark:text-zinc-50">
+                  CloudMail
+                </span>
+              </div>
+              <button
+                ref={mobileDrawerCloseRef}
+                type="button"
+                onClick={closeMobileNav}
+                aria-label="Close navigation menu"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </div>
+
             <AccountSwitcher
               currentUser={auth.user}
               accounts={auth.accounts}
               onSwitch={handleSwitchAccount}
               onRemove={handleRemoveAccount}
             />
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileNavOpen(false);
+                setComposeDraft({ title: 'New Message', to: '', subject: '', body: '' });
+              }}
+              className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 active:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              <PenSquare aria-hidden="true" className="h-4 w-4" />
+              New Message
+            </button>
+
+            <nav aria-label="Mail folders" className="mt-4 flex-1 space-y-4 overflow-y-auto">
+              <div>
+                <div className="mb-1 px-3 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                  Mail
+                </div>
+                <div className="space-y-1">
+                  {MAIL_FOLDERS.map((folder) => renderFolderButton(folder, false, true))}
+                </div>
+              </div>
+              <div>
+                <div className="mb-1 px-3 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                  Manage
+                </div>
+                <div className="space-y-1">
+                  {MANAGE_FOLDERS.map((folder) => renderFolderButton(folder, false, true))}
+                </div>
+              </div>
+            </nav>
+
+            <div className="mt-2 border-t border-slate-200 pt-2.5 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+                className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+              >
+                <span className="flex items-center gap-2">
+                  {theme === 'dark' ? (
+                    <Sun aria-hidden="true" className="h-4 w-4" />
+                  ) : (
+                    <Moon aria-hidden="true" className="h-4 w-4" />
+                  )}
+                  {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                </span>
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-400 dark:hover:bg-zinc-800"
-            aria-label="Toggle theme"
-            title="Toggle theme"
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              setComposeDraft({ title: 'New Message', to: '', subject: '', body: '' })
-            }
-            className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-            aria-label="Compose new message"
-            title="Compose"
-          >
-            <PenSquare className="h-4 w-4" />
-          </button>
         </div>
+      )}
+
+      {/* Middle Pane: Search, Filter & Message List */}
+      <section
+        aria-label="Message list"
+        className={`flex min-h-0 min-w-0 w-full flex-col border-r border-slate-200 bg-white lg:w-[360px] xl:w-[400px] lg:shrink-0 dark:border-zinc-800 dark:bg-zinc-950 ${
+          selectedId ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
+        {/* Mobile Header (< 768px) */}
+        <header className="flex min-h-14 items-center justify-between gap-2 border-b border-slate-200 px-3 py-1.5 md:hidden dark:border-zinc-800">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <button
+              ref={mobileMenuTriggerRef}
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-expanded={mobileNavOpen}
+              aria-controls="mobile-nav-drawer"
+              aria-label="Open navigation menu"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+            >
+              <Menu aria-hidden="true" className="h-4 w-4" />
+              <span>Menu</span>
+            </button>
+            <span className="truncate px-1 text-sm font-bold tracking-tight text-slate-950 dark:text-zinc-50">
+              CloudMail
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            >
+              {theme === 'dark' ? (
+                <Sun aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <Moon aria-hidden="true" className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setComposeDraft({ title: 'New Message', to: '', subject: '', body: '' })
+              }
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700 active:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              aria-label="Compose new message"
+              title="Compose"
+            >
+              <PenSquare aria-hidden="true" className="h-4 w-4" />
+              <span>Compose</span>
+            </button>
+          </div>
+        </header>
 
         {/* Search & Refresh */}
-        <div className="flex h-13 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-zinc-800/80">
-          <select
-            aria-label="Select mail folder"
-            value={activeFolder}
-            onChange={(e) => setActiveFolder(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-medium text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
-          >
-            {FOLDERS.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-
+        <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-zinc-800">
           <form
+            role="search"
             onSubmit={(e) => {
               e.preventDefault();
               setSearchQuery(searchInput);
             }}
-            className="flex flex-1 items-center gap-2 rounded-lg border border-slate-200/80 bg-slate-100/70 px-3 py-1.5 transition-colors focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-600/20 dark:border-zinc-800 dark:bg-zinc-900 dark:focus-within:border-blue-500 dark:focus-within:bg-zinc-900"
+            className="flex min-h-11 flex-1 items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 transition-colors focus-within:border-blue-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-600/20 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:border-blue-500 dark:focus-within:bg-zinc-900"
           >
-            <Search className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-zinc-500" />
+            <label htmlFor="mail-search" className="sr-only">
+              Search mail
+            </label>
+            <Search
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 text-slate-600 dark:text-zinc-400"
+            />
             <input
+              id="mail-search"
               ref={searchInputRef}
               type="text"
-              aria-label="Search mail"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search mail..."
-              className="w-full bg-transparent text-xs text-slate-900 outline-none placeholder:text-slate-400 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+              className="w-full min-w-0 bg-transparent text-xs text-slate-900 outline-none placeholder:text-slate-500 dark:text-zinc-100 dark:placeholder:text-zinc-400"
             />
             {searchInput ? (
               <button
@@ -599,13 +874,13 @@ export default function App() {
                   setSearchInput('');
                   setSearchQuery('');
                 }}
-                className="rounded p-0.5 text-slate-400 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:hover:text-zinc-200"
+                className="flex min-h-9 min-w-9 items-center justify-center rounded text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-7 sm:min-w-7 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
                 aria-label="Clear search"
               >
-                <X className="h-3.5 w-3.5" />
+                <X aria-hidden="true" className="h-3.5 w-3.5" />
               </button>
             ) : (
-              <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-400 sm:inline-block dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+              <kbd className="hidden rounded border border-slate-300 bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-600 sm:inline-block dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                 /
               </kbd>
             )}
@@ -615,49 +890,61 @@ export default function App() {
             type="button"
             onClick={() => void loadMessages()}
             disabled={loadingList}
-            className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-transparent text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50 sm:min-h-9 sm:min-w-9 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:active:bg-zinc-700"
             aria-label="Refresh messages"
             title="Refresh (R)"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              aria-hidden="true"
+              className={`h-4 w-4 ${loadingList ? 'animate-spin' : ''}`}
+            />
           </button>
         </div>
 
-        {/* All / Unread Filter Bar */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2 dark:border-zinc-800/60">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
-              {activeFolderMeta?.label}
-            </span>
+        {/* Folder Heading & All / Unread Filter Bar */}
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-2 dark:border-zinc-800">
+          <div className="flex min-w-0 items-center gap-2">
+            {showingMessageDetail ? (
+              <h2 className="truncate text-xs font-semibold text-slate-900 dark:text-zinc-100">
+                {activeFolderMeta?.label}
+              </h2>
+            ) : (
+              <h1 className="truncate text-xs font-semibold text-slate-900 dark:text-zinc-100">
+                {activeFolderMeta?.label}
+              </h1>
+            )}
             {searchQuery && (
-              <span className="max-w-[140px] truncate rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+              <span className="max-w-[140px] truncate rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
                 “{searchQuery}”
               </span>
             )}
           </div>
+
           <div
             role="group"
             aria-label="Filter messages"
-            className="flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5 dark:bg-zinc-900"
+            className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-zinc-900"
           >
             <button
               type="button"
+              aria-pressed={listFilter === 'all'}
               onClick={() => setListFilter('all')}
-              className={`rounded-md px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              className={`min-h-9 rounded-md px-3 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-7 sm:px-2.5 ${
                 listFilter === 'all'
-                  ? 'bg-white text-slate-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                  ? 'bg-white text-slate-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-50'
+                  : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
               }`}
             >
               All
             </button>
             <button
               type="button"
+              aria-pressed={listFilter === 'unread'}
               onClick={() => setListFilter('unread')}
-              className={`rounded-md px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              className={`min-h-9 rounded-md px-3 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-7 sm:px-2.5 ${
                 listFilter === 'unread'
-                  ? 'bg-white text-slate-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                  ? 'bg-white text-slate-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-50'
+                  : 'text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white'
               }`}
             >
               Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}
@@ -665,20 +952,34 @@ export default function App() {
           </div>
         </div>
 
-        {listError && (
+        {/* Inline Error Banner when messages already exist */}
+        {listError && messages.length > 0 && (
           <div
             role="alert"
-            className="m-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/50 dark:text-red-300"
+            className="m-3 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-200"
           >
-            {listError}
+            <span className="min-w-0 flex-1 break-words">{listError}</span>
+            <button
+              type="button"
+              onClick={() => setListError(null)}
+              aria-label="Dismiss error"
+              className="flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded text-red-700 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:text-red-300 dark:hover:bg-red-900/60"
+            >
+              <X aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
 
-        <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-zinc-800/60">
+        <div
+          id={!showingMessageDetail ? 'main-content' : undefined}
+          tabIndex={-1}
+          className="min-h-0 flex-1 overflow-y-auto outline-none"
+        >
           {loadingList && messages.length === 0 ? (
-            <div className="divide-y divide-slate-100 dark:divide-zinc-800/60">
+            <div role="status" aria-busy="true" className="divide-y divide-slate-200/80 dark:divide-zinc-800">
+              <span className="sr-only">Loading {activeFolderMeta?.label} messages...</span>
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="flex animate-pulse gap-3 px-4 py-3.5">
+                <div key={i} aria-hidden="true" className="flex gap-3 px-4 py-3.5">
                   <div className="h-8 w-8 shrink-0 rounded-full bg-slate-200 dark:bg-zinc-800" />
                   <div className="flex-1 space-y-2">
                     <div className="flex justify-between">
@@ -691,15 +992,49 @@ export default function App() {
                 </div>
               ))}
             </div>
-          ) : visibleMessages.length === 0 ? (
-            <div className="flex h-56 flex-col items-center justify-center p-6 text-center">
-              <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-400 dark:bg-zinc-900 dark:text-zinc-600">
-                <Inbox className="h-5 w-5" />
+          ) : listError && messages.length === 0 ? (
+            <div
+              role="alert"
+              className="flex h-64 flex-col items-center justify-center p-6 text-center"
+            >
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                <AlertCircle aria-hidden="true" className="h-5 w-5" />
               </div>
-              <p className="text-xs font-medium text-slate-600 dark:text-zinc-400">
-                No {listFilter === 'unread' ? 'unread ' : ''}messages in {activeFolderMeta?.label}
+              <p className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                Could not load {activeFolderMeta?.label}
               </p>
-              {(listFilter === 'unread' || searchQuery) && (
+              <p className="mt-1 max-w-xs text-xs text-slate-600 dark:text-zinc-400">
+                {listError}
+              </p>
+              <button
+                type="button"
+                onClick={() => void loadMessages()}
+                className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
+                Try again
+              </button>
+            </div>
+          ) : visibleMessages.length === 0 ? (
+            <div className="flex h-64 flex-col items-center justify-center p-6 text-center">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-zinc-900 dark:text-zinc-400">
+                <Inbox aria-hidden="true" className="h-5 w-5" />
+              </div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                {searchQuery
+                  ? `No results for “${searchQuery}”`
+                  : listFilter === 'unread'
+                    ? `No unread messages in ${activeFolderMeta?.label}`
+                    : `${activeFolderMeta?.label} is empty`}
+              </p>
+              <p className="mt-1 max-w-xs text-xs text-slate-600 dark:text-zinc-400">
+                {searchQuery
+                  ? 'Try a different sender name, subject keyword, or clear the search.'
+                  : listFilter === 'unread'
+                    ? 'Switch back to All to view read messages in this folder.'
+                    : `Messages in ${activeFolderMeta?.label} for ${auth.user.email} will appear here.`}
+              </p>
+              {searchQuery || listFilter === 'unread' ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -707,132 +1042,144 @@ export default function App() {
                     setSearchInput('');
                     setSearchQuery('');
                   }}
-                  className="mt-2.5 rounded-lg border border-slate-200 px-3 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                  className="mt-4 min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                 >
-                  Clear filters
+                  {searchQuery ? 'Clear search' : 'Show all messages'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void loadMessages()}
+                  className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
+                  Refresh folder
                 </button>
               )}
             </div>
           ) : (
-            visibleMessages.map((msg) => {
-              const isSelected = selectedId === msg.id;
-              const senderName = formatSender(msg.from);
-              return (
-                <div
-                  key={msg.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-current={isSelected ? 'true' : undefined}
-                  onClick={() => void handleSelectMessage(msg)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      void handleSelectMessage(msg);
-                    }
-                  }}
-                  className={`group relative flex cursor-pointer gap-3 border-l-2 px-4 py-3.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 ${
-                    isSelected
-                      ? 'border-l-blue-600 bg-blue-50/50 dark:border-l-blue-500 dark:bg-blue-950/25'
-                      : 'border-l-transparent bg-white hover:bg-slate-50 dark:bg-zinc-950 dark:hover:bg-zinc-900/50'
-                  }`}
-                >
-                  {/* Sender Avatar */}
-                  <div className="relative mt-0.5 shrink-0">
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-semibold ${getAvatarTone(
-                        senderName
-                      )}`}
+            <ul className="divide-y divide-slate-200/80 dark:divide-zinc-800">
+              {visibleMessages.map((msg) => {
+                const isSelected = selectedId === msg.id;
+                const senderName = formatSender(msg.from);
+                const isTrash = msg.labelIds.includes('TRASH');
+                return (
+                  <li
+                    key={msg.id}
+                    className={`flex items-stretch border-l-2 transition-colors duration-150 ${
+                      isSelected
+                        ? 'border-l-blue-600 bg-blue-50/80 dark:border-l-blue-400 dark:bg-blue-950/40'
+                        : 'border-l-transparent bg-white hover:bg-slate-50 dark:bg-zinc-950 dark:hover:bg-zinc-900/60'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      aria-current={isSelected ? 'true' : undefined}
+                      onClick={() => void handleSelectMessage(msg)}
+                      className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3.5 text-left active:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 dark:active:bg-zinc-900"
                     >
-                      {getSenderInitials(senderName)}
-                    </div>
-                    {msg.isUnread && (
-                      <span
-                        className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-blue-600 ring-2 ring-white dark:bg-blue-500 dark:ring-zinc-950"
-                        aria-label="Unread"
-                      />
-                    )}
-                  </div>
+                      {/* Sender Avatar */}
+                      <div className="relative mt-0.5 shrink-0" aria-hidden="true">
+                        <div
+                          className={`flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-semibold ${getAvatarTone(
+                            senderName
+                          )}`}
+                        >
+                          {getSenderInitials(senderName)}
+                        </div>
+                        {msg.isUnread && (
+                          <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-blue-600 ring-2 ring-white dark:bg-blue-400 dark:ring-zinc-950" />
+                        )}
+                      </div>
 
-                  {/* Content */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`truncate text-[13px] ${
-                          msg.isUnread
-                            ? 'font-semibold text-slate-950 dark:text-zinc-50'
-                            : 'font-medium text-slate-700 dark:text-zinc-300'
-                        }`}
-                      >
-                        {senderName}
-                      </span>
+                      {/* Content */}
+                      <div className="min-w-0 flex-1">
+                        {msg.isUnread && <span className="sr-only">Unread: </span>}
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span
+                            className={`truncate text-[13px] ${
+                              msg.isUnread
+                                ? 'font-semibold text-slate-950 dark:text-zinc-50'
+                                : 'font-medium text-slate-800 dark:text-zinc-200'
+                            }`}
+                          >
+                            {senderName}
+                          </span>
 
-                      <div className="flex shrink-0 items-center gap-1">
-                        <div className="hidden items-center gap-0.5 group-hover:flex group-focus-within:flex">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleAction(msg.id, 'archive');
-                            }}
-                            className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-                            aria-label="Archive message"
-                            title="Archive"
-                          >
-                            <Archive className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleAction(msg.id, 'trash');
-                            }}
-                            className="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:hover:bg-red-950/60 dark:hover:text-red-400"
-                            aria-label="Move to trash"
-                            title="Trash"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
+                          <time className="shrink-0 text-[11px] tabular-nums text-slate-600 dark:text-zinc-400">
+                            {formatShortDate(msg.internalDate, msg.date)}
+                          </time>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleAction(msg.id, msg.isStarred ? 'unstar' : 'star');
-                          }}
-                          className="rounded p-0.5 text-slate-300 transition-colors hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-zinc-600"
-                          aria-label={msg.isStarred ? 'Unstar message' : 'Star message'}
-                          aria-pressed={msg.isStarred}
+                        <div
+                          className={`mt-0.5 truncate text-xs ${
+                            msg.isUnread
+                              ? 'font-semibold text-slate-900 dark:text-zinc-100'
+                              : 'text-slate-700 dark:text-zinc-300'
+                          }`}
                         >
-                          <Star
-                            className={`h-3.5 w-3.5 ${
-                              msg.isStarred ? 'fill-amber-400 text-amber-400' : ''
-                            }`}
-                          />
-                        </button>
-
-                        <span className="ml-1 text-[11px] tabular-nums text-slate-400 dark:text-zinc-500">
-                          {formatShortDate(msg.internalDate, msg.date)}
-                        </span>
+                          {msg.subject || '(No subject)'}
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] text-slate-600 dark:text-zinc-400">
+                          {msg.snippet}
+                        </div>
                       </div>
-                    </div>
+                    </button>
 
-                    <div
-                      className={`mt-0.5 truncate text-xs ${
-                        msg.isUnread
-                          ? 'font-semibold text-slate-900 dark:text-zinc-100'
-                          : 'text-slate-600 dark:text-zinc-400'
-                      }`}
-                    >
-                      {msg.subject || '(No subject)'}
+                    {/* Sibling Row Action Buttons (never nested inside the row button) */}
+                    <div className="flex shrink-0 items-start gap-0.5 pr-2 pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleAction(msg.id, 'archive')}
+                        className="hidden min-h-8 min-w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:flex dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                        aria-label={`Archive ${msg.subject || 'message'}`}
+                        title="Archive"
+                      >
+                        <Archive aria-hidden="true" className="h-3.5 w-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleAction(msg.id, isTrash ? 'untrash' : 'trash')}
+                        className="hidden min-h-8 min-w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700 active:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 sm:flex dark:text-zinc-400 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                        aria-label={
+                          isTrash
+                            ? `Restore ${msg.subject || 'message'}`
+                            : `Move ${msg.subject || 'message'} to trash`
+                        }
+                        title={isTrash ? 'Restore' : 'Move to trash'}
+                      >
+                        <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleAction(msg.id, msg.isStarred ? 'unstar' : 'star')
+                        }
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-amber-700 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-8 sm:min-w-8 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-amber-400"
+                        aria-label={
+                          msg.isStarred
+                            ? `Remove star from ${msg.subject || 'message'}`
+                            : `Star ${msg.subject || 'message'}`
+                        }
+                        aria-pressed={msg.isStarred}
+                        title={msg.isStarred ? 'Unstar' : 'Star'}
+                      >
+                        <Star
+                          aria-hidden="true"
+                          className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${
+                            msg.isStarred
+                              ? 'fill-amber-400 text-amber-700 dark:fill-amber-400 dark:text-amber-400'
+                              : ''
+                          }`}
+                        />
+                      </button>
                     </div>
-                    <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-zinc-500">
-                      {msg.snippet}
-                    </div>
-                  </div>
-                </div>
-              );
-            })
+                  </li>
+                );
+              })}
+            </ul>
           )}
 
           {nextPageToken && (
@@ -841,9 +1188,9 @@ export default function App() {
                 type="button"
                 onClick={() => void loadMessages({ pageToken: nextPageToken, append: true })}
                 disabled={loadingList}
-                className="rounded-lg border border-slate-200 px-4 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50 sm:min-h-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
               >
-                {loadingList ? 'Loading...' : 'Load more'}
+                {loadingList ? 'Loading more messages...' : 'Load more'}
               </button>
             </div>
           )}
@@ -852,18 +1199,26 @@ export default function App() {
 
       {/* Right Pane: Reading View */}
       <main
+        id={showingMessageDetail ? 'main-content' : undefined}
+        tabIndex={-1}
         aria-label="Message content"
-        className={`min-w-0 flex-1 bg-white dark:bg-zinc-950 ${
+        className={`min-w-0 flex-1 bg-white outline-none dark:bg-zinc-950 ${
           selectedId ? 'flex' : 'hidden lg:flex'
         }`}
       >
         {loadingDetail ? (
-          <div className="flex flex-1 items-center justify-center text-xs text-slate-400 dark:text-zinc-500">
-            <RefreshCw className="mr-2 h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400" />
+          <div
+            role="status"
+            className="flex flex-1 items-center justify-center gap-2 p-6 text-xs font-medium text-slate-600 dark:text-zinc-400"
+          >
+            <RefreshCw
+              aria-hidden="true"
+              className="h-4 w-4 animate-spin text-blue-600 dark:text-blue-400"
+            />
             Loading message...
           </div>
         ) : selectedMessage ? (
-          <div className="w-full">
+          <div className="flex min-w-0 flex-1 flex-col">
             <MessageView
               message={selectedMessage}
               onBack={() => {
@@ -876,21 +1231,21 @@ export default function App() {
           </div>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500">
-              <Mail className="h-5 w-5" />
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+              <Mail aria-hidden="true" className="h-5 w-5" />
             </div>
-            <p className="text-sm font-semibold text-slate-700 dark:text-zinc-300">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
               Select an email to read
-            </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">{auth.user.email}</p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-400 dark:text-zinc-500">
-              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+            </h2>
+            <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">{auth.user.email}</p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-600 dark:text-zinc-400">
+              <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 dark:border-zinc-800 dark:bg-zinc-900">
                 C Compose
               </span>
-              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+              <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 dark:border-zinc-800 dark:bg-zinc-900">
                 / Search
               </span>
-              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+              <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 dark:border-zinc-800 dark:bg-zinc-900">
                 J / K Navigate
               </span>
             </div>

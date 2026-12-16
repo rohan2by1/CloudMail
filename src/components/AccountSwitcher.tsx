@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronsUpDown, LogOut, Plus, Trash2 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { getSenderInitials } from '../utils/sender';
@@ -6,6 +6,7 @@ import { getSenderInitials } from '../utils/sender';
 interface AccountSwitcherProps {
   currentUser: UserProfile;
   accounts: UserProfile[];
+  compact?: boolean;
   onSwitch: (email: string) => Promise<void>;
   onRemove: (email?: string) => Promise<void>;
 }
@@ -13,11 +14,14 @@ interface AccountSwitcherProps {
 export function AccountSwitcher({
   currentUser,
   accounts,
+  compact = false,
   onSwitch,
   onRemove,
 }: AccountSwitcherProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -28,6 +32,7 @@ export function AccountSwitcher({
     function handleEscape(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     }
     if (open) {
@@ -43,67 +48,83 @@ export function AccountSwitcher({
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-haspopup="menu"
-        aria-label="Switch Google account"
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-transparent px-2 py-2 text-left transition-colors duration-150 hover:bg-slate-200/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:hover:bg-zinc-800/80"
+        aria-controls={menuId}
+        aria-label={`Switch Google account (${currentUser.email})`}
+        title={compact ? `${currentUser.name} (${currentUser.email})` : undefined}
+        className={`flex min-h-11 w-full items-center rounded-xl border border-transparent text-left transition-colors duration-150 hover:bg-slate-200/70 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-10 dark:hover:bg-zinc-800/80 dark:active:bg-zinc-800 ${
+          compact ? 'justify-center p-1.5' : 'justify-between gap-2 px-2 py-1.5'
+        }`}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className={`flex min-w-0 items-center ${compact ? '' : 'gap-2.5'}`}>
           {currentUser.picture ? (
             <img
               src={currentUser.picture}
               alt={currentUser.name}
-              className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-zinc-700"
+              width={32}
+              height={32}
+              className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-slate-300 dark:ring-zinc-700"
             />
           ) : (
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">
               {getSenderInitials(currentUser.name || currentUser.email)}
             </div>
           )}
-          <div className="min-w-0">
-            <div className="truncate text-[13px] font-semibold leading-tight text-slate-900 dark:text-zinc-100">
-              {currentUser.name}
+          {!compact && (
+            <div className="min-w-0">
+              <div className="truncate text-[13px] font-semibold leading-tight text-slate-900 dark:text-zinc-100">
+                {currentUser.name}
+              </div>
+              <div className="truncate text-[11px] text-slate-600 dark:text-zinc-400">
+                {currentUser.email}
+              </div>
             </div>
-            <div className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
-              {currentUser.email}
-            </div>
-          </div>
+          )}
         </div>
-        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-zinc-500" />
+        {!compact && (
+          <ChevronsUpDown
+            aria-hidden="true"
+            className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-zinc-400"
+          />
+        )}
       </button>
 
       {open && (
         <div
-          role="menu"
-          className="animate-cm-pop absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
+          id={menuId}
+          aria-label="Google accounts"
+          className="animate-cm-pop absolute left-0 top-full z-40 mt-1.5 w-full min-w-[236px] overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
         >
-          <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+          <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
             Accounts ({accounts.length})
           </div>
 
-          <div className="max-h-56 overflow-y-auto">
+          <div className="max-h-56 space-y-0.5 overflow-y-auto px-1.5">
             {accounts.map((acc) => {
               const isActive = acc.email === currentUser.email;
               return (
                 <div
                   key={acc.email}
-                  className="group flex items-center justify-between px-2 py-0.5 hover:bg-slate-50 dark:hover:bg-zinc-800/60"
+                  className="flex items-center justify-between gap-1 rounded-lg hover:bg-slate-100/80 dark:hover:bg-zinc-800/70"
                 >
                   <button
                     type="button"
-                    role="menuitem"
+                    aria-current={isActive ? 'true' : undefined}
                     onClick={() => {
                       setOpen(false);
                       if (!isActive) void onSwitch(acc.email);
                     }}
-                    className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left active:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-9 dark:active:bg-zinc-800"
                   >
                     {acc.picture ? (
                       <img
                         src={acc.picture}
-                        alt={acc.name}
+                        alt=""
+                        width={24}
+                        height={24}
                         className="h-6 w-6 shrink-0 rounded-full object-cover"
                       />
                     ) : (
@@ -115,12 +136,15 @@ export function AccountSwitcher({
                       <div className="truncate text-xs font-medium text-slate-900 dark:text-zinc-100">
                         {acc.name}
                       </div>
-                      <div className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
+                      <div className="truncate text-[11px] text-slate-600 dark:text-zinc-400">
                         {acc.email}
                       </div>
                     </div>
                     {isActive && (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                      <Check
+                        aria-hidden="true"
+                        className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                      />
                     )}
                   </button>
 
@@ -133,9 +157,9 @@ export function AccountSwitcher({
                       }}
                       aria-label={`Remove ${acc.email}`}
                       title={`Remove ${acc.email}`}
-                      className="ml-1 rounded p-1 text-slate-400 opacity-0 transition-opacity duration-150 hover:bg-red-50 hover:text-red-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 group-hover:opacity-100 dark:hover:bg-red-950/60 dark:hover:text-red-400"
+                      className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700 active:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 sm:min-h-8 sm:min-w-8 dark:text-zinc-400 dark:hover:bg-red-950/60 dark:hover:text-red-300 dark:active:bg-red-950"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
@@ -143,27 +167,25 @@ export function AccountSwitcher({
             })}
           </div>
 
-          <div className="my-1 border-t border-slate-100 dark:border-zinc-800" />
+          <div className="my-1 border-t border-slate-200 dark:border-zinc-800" />
 
           <a
             href="/api/auth/login"
-            role="menuitem"
-            className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800/60 dark:hover:text-white"
+            className="flex min-h-11 items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 sm:min-h-9 dark:text-zinc-200 dark:hover:bg-zinc-800/80 dark:hover:text-white dark:active:bg-zinc-800"
           >
-            <Plus className="h-3.5 w-3.5 text-slate-500 dark:text-zinc-400" />
+            <Plus aria-hidden="true" className="h-3.5 w-3.5 text-slate-600 dark:text-zinc-400" />
             Add Google account
           </a>
 
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               setOpen(false);
               void onRemove();
             }}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500 dark:text-red-400 dark:hover:bg-red-950/40"
+            className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-red-700 transition-colors hover:bg-red-50 active:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600 sm:min-h-9 dark:text-red-400 dark:hover:bg-red-950/50 dark:active:bg-red-950"
           >
-            <LogOut className="h-3.5 w-3.5" />
+            <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
             Sign out all accounts
           </button>
         </div>
