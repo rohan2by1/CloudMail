@@ -1,0 +1,43 @@
+export interface AppEnv extends Env {
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  SESSION_SECRET?: string;
+}
+
+export interface UserProfile {
+  email: string;
+  name: string;
+  picture?: string;
+}
+
+export interface SessionData {
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt: number;
+  user: UserProfile;
+}
+
+export interface GmailHeader {
+  name: string;
+  value: string;
+}
+
+export interface GmailMessagePart {
+  partId?: string;
+  mimeType?: string;
+  filename?: string;
+  headers?: GmailHeader[];
+  body?: {
+    attachmentId?: string;
+    size?: number;
+    data?: string;
+  };
+  parts?: GmailMessagePart[];
+}
+
+export interface GmailAttachment {
+  attachmentId: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+}
