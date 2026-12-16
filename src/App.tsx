@@ -1433,7 +1433,7 @@ export default function App() {
           </div>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-            <CloudMailIcon size="lg" className="mb-3 h-12 w-12 rounded-2xl p-1.5" />
+            <CloudMailIcon size="lg" className="mb-3 h-12 w-12" />
             <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
               Select an email to read
             </h2>
