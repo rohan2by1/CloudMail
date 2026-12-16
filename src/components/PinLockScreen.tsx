@@ -5,12 +5,12 @@ import {
   EyeOff,
   Lock,
   LogOut,
-  Mail,
   Moon,
   RefreshCw,
   Sun,
 } from 'lucide-react';
 import { ApiError, unlockPin } from '../api';
+import { CloudMailIcon } from './CloudMailIcon';
 import { PinDigitInput } from './PinDigitInput';
 
 interface PinLockScreenProps {
@@ -140,8 +140,8 @@ export function PinLockScreen({
       <div className="animate-cm-pop w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-              <Mail aria-hidden="true" className="h-4 w-4" />
+            <div className="relative shrink-0">
+              <CloudMailIcon size="md" />
               <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-white ring-2 ring-white dark:bg-zinc-100 dark:text-zinc-900 dark:ring-zinc-900">
                 <Lock aria-hidden="true" className="h-2.5 w-2.5" />
               </span>

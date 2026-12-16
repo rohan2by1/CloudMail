@@ -32,6 +32,7 @@ import {
   switchAccount,
 } from './api';
 import { AccountSwitcher } from './components/AccountSwitcher';
+import { CloudMailIcon } from './components/CloudMailIcon';
 import { ComposeModal, type ComposeDraft } from './components/ComposeModal';
 import { MessageView } from './components/MessageView';
 import { PinLockScreen } from './components/PinLockScreen';
@@ -500,9 +501,7 @@ export default function App() {
     return (
       <main className="flex h-full items-center justify-center bg-white p-6 dark:bg-zinc-950">
         <div role="status" className="flex flex-col items-center gap-3 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
-            <Mail aria-hidden="true" className="h-5 w-5" />
-          </div>
+          <CloudMailIcon size="lg" />
           <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-zinc-400">
             <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400" />
             Loading CloudMail workspace...
@@ -530,9 +529,7 @@ export default function App() {
         <div className="animate-cm-pop w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-                <Mail aria-hidden="true" className="h-4 w-4" />
-              </div>
+              <CloudMailIcon size="md" />
               <div>
                 <h1 className="text-base font-bold tracking-tight text-slate-950 dark:text-zinc-50">
                   CloudMail
@@ -677,9 +674,7 @@ export default function App() {
         >
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2 py-1">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
-                <Mail aria-hidden="true" className="h-3.5 w-3.5" />
-              </div>
+              <CloudMailIcon size="xs" />
               <span className="text-sm font-bold tracking-tight text-slate-950 dark:text-zinc-50">
                 CloudMail
               </span>
@@ -862,9 +857,7 @@ export default function App() {
           >
             <div className="mb-2 flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white">
-                  <Mail aria-hidden="true" className="h-3.5 w-3.5" />
-                </div>
+                <CloudMailIcon size="sm" />
                 <span className="text-sm font-bold tracking-tight text-slate-950 dark:text-zinc-50">
                   CloudMail
                 </span>
@@ -1440,9 +1433,7 @@ export default function App() {
           </div>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-              <Mail aria-hidden="true" className="h-5 w-5" />
-            </div>
+            <CloudMailIcon size="lg" className="mb-3 h-12 w-12 rounded-2xl p-1.5" />
             <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
               Select an email to read
             </h2>
