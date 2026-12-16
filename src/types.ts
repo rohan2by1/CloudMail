@@ -8,6 +8,7 @@ export interface AuthState {
   authenticated: boolean;
   configured: boolean;
   user: UserProfile | null;
+  accounts: UserProfile[];
 }
 
 export interface MessageSummary {

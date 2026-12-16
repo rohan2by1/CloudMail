@@ -1,7 +1,23 @@
-import type { AuthState, MessageAction, MessageDetail, MessageSummary } from './types';
+import type {
+  AuthState,
+  MessageAction,
+  MessageDetail,
+  MessageSummary,
+  UserProfile,
+} from './types';
+
+let currentAccountEmail: string | null = null;
+
+export function setActiveAccountHeader(email: string | null) {
+  currentAccountEmail = email;
+}
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const headers = new Headers(init?.headers);
+  if (currentAccountEmail) {
+    headers.set('X-Account-Email', currentAccountEmail);
+  }
+  const res = await fetch(url, { ...init, headers });
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {
@@ -19,8 +35,24 @@ export function fetchAuthMe(): Promise<AuthState> {
   return apiJson<AuthState>('/api/auth/me');
 }
 
-export function logout(): Promise<{ ok: boolean }> {
-  return apiJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+export function switchAccount(
+  email: string
+): Promise<{ ok: boolean; user: UserProfile; accounts: UserProfile[] }> {
+  return apiJson('/api/auth/switch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function logout(
+  email?: string
+): Promise<{ ok: boolean; user: UserProfile | null; accounts: UserProfile[] }> {
+  return apiJson('/api/auth/logout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(email ? { email } : {}),
+  });
 }
 
 export function fetchMessages(params: {

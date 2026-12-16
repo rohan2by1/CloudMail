@@ -15,11 +15,19 @@ import {
   GmailAuthError,
   gmailFetch,
 } from './gmail';
-import type { AppEnv, GmailHeader, GmailMessagePart, SessionData } from './types';
+import type {
+  AccountsStore,
+  AppEnv,
+  GmailHeader,
+  GmailMessagePart,
+  SessionData,
+  UserProfile,
+} from './types';
 
 const SESSION_COOKIE = 'gmail_session';
 const STATE_COOKIE = 'oauth_state';
-const KV_SESSION_KEY = 'primary_session';
+const KV_LEGACY_SESSION_KEY = 'primary_session';
+const KV_ACCOUNTS_KEY = 'accounts_store';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 const GMAIL_SCOPES = [
@@ -32,6 +40,7 @@ const GMAIL_SCOPES = [
 
 type Variables = {
   session: SessionData;
+  store: AccountsStore;
 };
 
 const app = new Hono<{ Bindings: AppEnv; Variables: Variables }>();
@@ -63,71 +72,115 @@ function getRedirectUri(requestUrl: string): string {
   return `${url.origin}/api/auth/callback`;
 }
 
-async function saveSession(
+async function saveStore(
   c: Parameters<typeof setCookie>[0],
   env: AppEnv,
-  session: SessionData,
+  store: AccountsStore,
   secret: string
 ) {
-  const encrypted = await encryptJson(session, secret);
+  const encrypted = await encryptJson(store, secret);
   if (env.MAIL_KV) {
-    await env.MAIL_KV.put(KV_SESSION_KEY, encrypted);
+    await env.MAIL_KV.put(KV_ACCOUNTS_KEY, encrypted);
   }
-  setCookie(c, SESSION_COOKIE, encrypted, {
-    httpOnly: true,
-    secure: isHttps(c.req.url),
-    sameSite: 'Lax',
-    path: '/',
-    maxAge: SESSION_MAX_AGE,
-  });
+  const activeSession = store.accounts[store.activeEmail];
+  if (activeSession) {
+    const cookieEncrypted = await encryptJson(activeSession, secret);
+    setCookie(c, SESSION_COOKIE, cookieEncrypted, {
+      httpOnly: true,
+      secure: isHttps(c.req.url),
+      sameSite: 'Lax',
+      path: '/',
+      maxAge: SESSION_MAX_AGE,
+    });
+  }
 }
 
-async function loadSession(
+async function loadStore(
   c: Parameters<typeof getCookie>[0],
   env: AppEnv,
   secret: string
-): Promise<SessionData | null> {
+): Promise<AccountsStore | null> {
   if (env.MAIL_KV) {
-    const kvEncrypted = await env.MAIL_KV.get(KV_SESSION_KEY);
+    const kvEncrypted = await env.MAIL_KV.get(KV_ACCOUNTS_KEY);
     if (kvEncrypted) {
-      const parsed = await decryptJson<SessionData>(kvEncrypted, secret);
-      if (parsed) return parsed;
+      const parsed = await decryptJson<AccountsStore>(kvEncrypted, secret);
+      if (parsed && Object.keys(parsed.accounts).length > 0) {
+        return parsed;
+      }
+    }
+
+    // Migrate legacy single-account KV session if present
+    const legacyEncrypted = await env.MAIL_KV.get(KV_LEGACY_SESSION_KEY);
+    if (legacyEncrypted) {
+      const legacy = await decryptJson<SessionData>(legacyEncrypted, secret);
+      if (legacy) {
+        const migrated: AccountsStore = {
+          activeEmail: legacy.user.email,
+          accounts: { [legacy.user.email]: legacy },
+        };
+        await saveStore(c, env, migrated, secret);
+        await env.MAIL_KV.delete(KV_LEGACY_SESSION_KEY);
+        return migrated;
+      }
     }
   }
 
+  // Fallback to cookie session (and migrate to KV if bound)
   const raw = getCookie(c, SESSION_COOKIE);
   if (!raw) return null;
   const cookieSession = await decryptJson<SessionData>(raw, secret);
-  // Migrate an existing cookie session into KV so other devices work without re-login
-  if (cookieSession && env.MAIL_KV) {
-    await env.MAIL_KV.put(KV_SESSION_KEY, raw);
+  if (!cookieSession) return null;
+
+  const store: AccountsStore = {
+    activeEmail: cookieSession.user.email,
+    accounts: { [cookieSession.user.email]: cookieSession },
+  };
+  if (env.MAIL_KV) {
+    await saveStore(c, env, store, secret);
   }
-  return cookieSession;
+  return store;
+}
+
+function getAccountList(store: AccountsStore): UserProfile[] {
+  return Object.values(store.accounts).map((s) => s.user);
 }
 
 app.get('/api/health', async (c) => {
   const kvBound = Boolean(c.env.MAIL_KV);
-  const kvHasSession = c.env.MAIL_KV ? Boolean(await c.env.MAIL_KV.get(KV_SESSION_KEY)) : false;
+  const kvHasSession = c.env.MAIL_KV
+    ? Boolean((await c.env.MAIL_KV.get(KV_ACCOUNTS_KEY)) || (await c.env.MAIL_KV.get(KV_LEGACY_SESSION_KEY)))
+    : false;
   return c.json({ ok: true, configured: isConfigured(c.env), kvBound, kvHasSession });
 });
 
-// Auth: check current user
+// Auth: check current user & connected accounts
 app.get('/api/auth/me', async (c) => {
   const configured = isConfigured(c.env);
   if (!configured || !c.env.SESSION_SECRET) {
-    return c.json({ authenticated: false, configured: false, user: null });
+    return c.json({ authenticated: false, configured: false, user: null, accounts: [] });
   }
 
-  const session = await loadSession(c, c.env, c.env.SESSION_SECRET);
-  if (!session) {
+  const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
+  if (!store || Object.keys(store.accounts).length === 0) {
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
-    return c.json({ authenticated: false, configured: true, user: null });
+    return c.json({ authenticated: false, configured: true, user: null, accounts: [] });
   }
 
-  return c.json({ authenticated: true, configured: true, user: session.user });
+  const requestedEmail = c.req.header('X-Account-Email');
+  const activeSession =
+    (requestedEmail && store.accounts[requestedEmail]) ||
+    store.accounts[store.activeEmail] ||
+    Object.values(store.accounts)[0];
+
+  return c.json({
+    authenticated: true,
+    configured: true,
+    user: activeSession.user,
+    accounts: getAccountList(store),
+  });
 });
 
-// Auth: start Google OAuth 2.0 flow
+// Auth: start Google OAuth 2.0 flow (supports adding additional accounts)
 app.get('/api/auth/login', (c) => {
   if (!isConfigured(c.env)) {
     return c.json(
@@ -154,7 +207,7 @@ app.get('/api/auth/login', (c) => {
     response_type: 'code',
     scope: GMAIL_SCOPES,
     access_type: 'offline',
-    prompt: 'consent',
+    prompt: 'select_account consent',
     state,
   });
 
@@ -218,9 +271,12 @@ app.get('/api/auth/callback', async (c) => {
     picture?: string;
   };
 
-  const session: SessionData = {
+  const existingStore = await loadStore(c, c.env, c.env.SESSION_SECRET!);
+  const previousAccount = existingStore?.accounts[userInfo.email];
+
+  const newSession: SessionData = {
     accessToken: tokenData.access_token,
-    refreshToken: tokenData.refresh_token,
+    refreshToken: tokenData.refresh_token ?? previousAccount?.refreshToken,
     expiresAt: Date.now() + tokenData.expires_in * 1000,
     user: {
       email: userInfo.email,
@@ -229,17 +285,77 @@ app.get('/api/auth/callback', async (c) => {
     },
   };
 
-  await saveSession(c, c.env, session, c.env.SESSION_SECRET!);
+  const updatedStore: AccountsStore = {
+    activeEmail: userInfo.email,
+    accounts: {
+      ...(existingStore?.accounts ?? {}),
+      [userInfo.email]: newSession,
+    },
+  };
+
+  await saveStore(c, c.env, updatedStore, c.env.SESSION_SECRET!);
   return c.redirect('/');
 });
 
-// Auth: logout
+// Auth: switch active account
+app.post('/api/auth/switch', async (c) => {
+  if (!isConfigured(c.env) || !c.env.SESSION_SECRET) {
+    return c.json({ error: 'Not configured' }, 500);
+  }
+  const { email } = (await c.req.json()) as { email?: string };
+  if (!email) {
+    return c.json({ error: 'Email is required' }, 400);
+  }
+
+  const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
+  if (!store || !store.accounts[email]) {
+    return c.json({ error: 'Account not found' }, 404);
+  }
+
+  store.activeEmail = email;
+  await saveStore(c, c.env, store, c.env.SESSION_SECRET);
+  return c.json({
+    ok: true,
+    user: store.accounts[email].user,
+    accounts: getAccountList(store),
+  });
+});
+
+// Auth: remove a specific account (or all if no email provided)
 app.post('/api/auth/logout', async (c) => {
+  let emailToRemove: string | undefined;
+  try {
+    const body = (await c.req.json()) as { email?: string };
+    emailToRemove = body?.email;
+  } catch {
+    // empty body means sign out all
+  }
+
+  if (emailToRemove && c.env.SESSION_SECRET) {
+    const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
+    if (store && store.accounts[emailToRemove]) {
+      delete store.accounts[emailToRemove];
+      const remaining = Object.keys(store.accounts);
+      if (remaining.length > 0) {
+        if (store.activeEmail === emailToRemove) {
+          store.activeEmail = remaining[0];
+        }
+        await saveStore(c, c.env, store, c.env.SESSION_SECRET);
+        return c.json({
+          ok: true,
+          user: store.accounts[store.activeEmail].user,
+          accounts: getAccountList(store),
+        });
+      }
+    }
+  }
+
   if (c.env.MAIL_KV) {
-    await c.env.MAIL_KV.delete(KV_SESSION_KEY);
+    await c.env.MAIL_KV.delete(KV_ACCOUNTS_KEY);
+    await c.env.MAIL_KV.delete(KV_LEGACY_SESSION_KEY);
   }
   deleteCookie(c, SESSION_COOKIE, { path: '/' });
-  return c.json({ ok: true });
+  return c.json({ ok: true, user: null, accounts: [] });
 });
 
 // Auth middleware for all /api/gmail/* routes
@@ -248,25 +364,44 @@ app.use('/api/gmail/*', async (c, next) => {
     return c.json({ error: 'Server is not configured' }, 500);
   }
 
-  const decrypted = await loadSession(c, c.env, c.env.SESSION_SECRET);
-  if (!decrypted) {
+  const store = await loadStore(c, c.env, c.env.SESSION_SECRET);
+  if (!store || Object.keys(store.accounts).length === 0) {
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
     return c.json({ error: 'Unauthorized' }, 401);
   }
 
+  const requestedEmail = c.req.header('X-Account-Email');
+  const targetEmail =
+    requestedEmail && store.accounts[requestedEmail]
+      ? requestedEmail
+      : store.activeEmail && store.accounts[store.activeEmail]
+        ? store.activeEmail
+        : Object.keys(store.accounts)[0];
+
+  const targetSession = store.accounts[targetEmail];
+
   try {
-    const { session, refreshed } = await ensureValidSession(decrypted, c.env);
+    const { session, refreshed } = await ensureValidSession(targetSession, c.env);
     if (refreshed) {
-      await saveSession(c, c.env, session, c.env.SESSION_SECRET);
+      store.accounts[targetEmail] = session;
+      await saveStore(c, c.env, store, c.env.SESSION_SECRET);
     }
     c.set('session', session);
+    c.set('store', store);
     await next();
   } catch (err) {
     if (err instanceof GmailAuthError) {
-      if (c.env.MAIL_KV) {
-        await c.env.MAIL_KV.delete(KV_SESSION_KEY);
+      delete store.accounts[targetEmail];
+      const remaining = Object.keys(store.accounts);
+      if (remaining.length > 0) {
+        store.activeEmail = remaining[0];
+        await saveStore(c, c.env, store, c.env.SESSION_SECRET);
+      } else {
+        if (c.env.MAIL_KV) {
+          await c.env.MAIL_KV.delete(KV_ACCOUNTS_KEY);
+        }
+        deleteCookie(c, SESSION_COOKIE, { path: '/' });
       }
-      deleteCookie(c, SESSION_COOKIE, { path: '/' });
       return c.json({ error: err.message }, 401);
     }
     throw err;
@@ -286,7 +421,7 @@ app.get('/api/gmail/labels', async (c) => {
   return c.json({ labels: data.labels ?? [] });
 });
 
-// List messages with metadata (capped at 20 per page to stay well within Workers Free 50-subrequest limit)
+// List messages with metadata (capped at 20 per page for Workers Free 50-subrequest limit)
 app.get('/api/gmail/messages', async (c) => {
   const session = c.get('session');
   const labelId = c.req.query('labelId') || 'INBOX';

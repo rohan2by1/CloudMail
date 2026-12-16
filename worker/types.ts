@@ -18,6 +18,11 @@ export interface SessionData {
   user: UserProfile;
 }
 
+export interface AccountsStore {
+  activeEmail: string;
+  accounts: Record<string, SessionData>;
+}
+
 export interface GmailHeader {
   name: string;
   value: string;
