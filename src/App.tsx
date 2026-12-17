@@ -706,7 +706,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-full min-w-0 bg-white text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="flex h-full min-w-0 overflow-hidden bg-white text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-slate-800 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:outline-none focus:ring-2 focus:ring-slate-400 dark:focus:bg-zinc-200 dark:focus:text-zinc-950"
@@ -717,7 +717,7 @@ export default function App() {
       {/* Tablet & Desktop Left Navigation Rail */}
       <aside
         aria-label="Workspace navigation"
-        className={`hidden shrink-0 flex-col border-r border-slate-200 bg-slate-50 p-3 transition-[width] duration-150 md:flex dark:border-zinc-800 dark:bg-zinc-900/60 ${
+        className={`hidden min-h-0 shrink-0 flex-col border-r border-slate-200 bg-slate-50 p-3 transition-[width] duration-150 md:flex dark:border-zinc-800 dark:bg-zinc-900/60 ${
           sidebarCollapsed ? 'w-16 items-center px-2' : 'w-56 lg:w-60'
         }`}
       >
@@ -788,7 +788,7 @@ export default function App() {
           )}
         </button>
 
-        <nav aria-label="Mail folders" className="mt-4 w-full flex-1 space-y-4 overflow-y-auto">
+        <nav aria-label="Mail folders" className="mt-4 w-full min-h-0 flex-1 space-y-4 overflow-y-auto">
           <div>
             {!sidebarCollapsed && (
               <div className="mb-1 px-2.5 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
@@ -946,7 +946,7 @@ export default function App() {
               New Message
             </button>
 
-            <nav aria-label="Mail folders" className="mt-4 flex-1 space-y-4 overflow-y-auto">
+            <nav aria-label="Mail folders" className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto">
               <div>
                 <div className="mb-1 px-3 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
                   Mail
@@ -1033,7 +1033,7 @@ export default function App() {
       {/* Middle Pane: Search, Filter & Message List */}
       <section
         aria-label="Message list"
-        className={`flex min-h-0 min-w-0 w-full flex-col border-r border-slate-200 bg-white lg:w-[360px] xl:w-[400px] lg:shrink-0 dark:border-zinc-800 dark:bg-zinc-950 ${
+        className={`flex min-h-0 min-w-0 w-full flex-col overflow-hidden border-r border-slate-200 bg-white lg:w-[360px] xl:w-[400px] lg:shrink-0 dark:border-zinc-800 dark:bg-zinc-950 ${
           selectedId ? 'hidden lg:flex' : 'flex'
         }`}
       >
@@ -1458,7 +1458,7 @@ export default function App() {
         id={showingMessageDetail ? 'main-content' : undefined}
         tabIndex={-1}
         aria-label="Message content"
-        className={`min-w-0 flex-1 bg-white outline-none dark:bg-zinc-950 ${
+        className={`min-h-0 min-w-0 flex-1 overflow-hidden bg-white outline-none dark:bg-zinc-950 ${
           selectedId ? 'flex' : 'hidden lg:flex'
         }`}
       >
@@ -1474,7 +1474,7 @@ export default function App() {
             Loading message...
           </div>
         ) : selectedMessage ? (
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <MessageView
               message={selectedMessage}
               onBack={clearSelection}
