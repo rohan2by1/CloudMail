@@ -71,29 +71,6 @@ function formatShortDate(internalDate: string, fallback: string): string {
   return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-function findAdjacentMessage(
-  id: string,
-  visibleMessages: MessageSummary[],
-  allMessages: MessageSummary[]
-): MessageSummary | null {
-  const visibleIdx = visibleMessages.findIndex((m) => m.id === id);
-  if (visibleIdx !== -1) {
-    return visibleMessages[visibleIdx + 1] ?? visibleMessages[visibleIdx - 1] ?? null;
-  }
-
-  const allIdx = allMessages.findIndex((m) => m.id === id);
-  if (allIdx === -1) return null;
-
-  const visibleIds = new Set(visibleMessages.map((m) => m.id));
-  for (let i = allIdx + 1; i < allMessages.length; i += 1) {
-    if (visibleIds.has(allMessages[i].id)) return allMessages[i];
-  }
-  for (let i = allIdx - 1; i >= 0; i -= 1) {
-    if (visibleIds.has(allMessages[i].id)) return allMessages[i];
-  }
-  return null;
-}
-
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('cloudmail_theme');
@@ -142,9 +119,6 @@ export default function App() {
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerCloseRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
-  const selectedIdRef = useRef<string | null>(null);
-  selectedIdRef.current = selectedId;
-  const selectionRequestIdRef = useRef(0);
 
   const closeMobileNav = useCallback(() => {
     setMobileNavOpen(false);
@@ -251,20 +225,13 @@ export default function App() {
     [auth?.authenticated, auth?.user, auth?.pinLocked, activeFolder, searchQuery, handleLockedApiError]
   );
 
-  const clearSelection = useCallback(() => {
-    selectionRequestIdRef.current += 1;
-    selectedIdRef.current = null;
-    setSelectedId(null);
-    setSelectedMessage(null);
-    setLoadingDetail(false);
-  }, []);
-
   useEffect(() => {
     if (auth?.authenticated && auth.user && !auth.pinLocked) {
-      clearSelection();
+      setSelectedId(null);
+      setSelectedMessage(null);
       void loadMessages();
     }
-  }, [auth?.authenticated, auth?.user?.email, auth?.pinLocked, activeFolder, searchQuery, loadMessages, clearSelection]);
+  }, [auth?.authenticated, auth?.user?.email, auth?.pinLocked, activeFolder, searchQuery, loadMessages]);
 
   const visibleMessages = useMemo(() => {
     if (listFilter === 'unread') {
@@ -279,36 +246,26 @@ export default function App() {
   );
 
   const handleSelectMessage = useCallback(async (msg: MessageSummary) => {
-    const reqId = ++selectionRequestIdRef.current;
-    selectedIdRef.current = msg.id;
     setSelectedId(msg.id);
-    setSelectedMessage(null);
     setLoadingDetail(true);
     setListError(null);
     try {
       const detail = await fetchMessageDetail(msg.id);
-      if (selectionRequestIdRef.current !== reqId) return;
       setSelectedMessage(detail);
       if (msg.isUnread) {
         await modifyMessage(msg.id, 'markRead');
         setMessages((prev) =>
           prev.map((m) => (m.id === msg.id ? { ...m, isUnread: false } : m))
         );
-        if (selectionRequestIdRef.current === reqId) {
-          setSelectedMessage((prev) => (prev ? { ...prev, isUnread: false } : prev));
-        }
+        setSelectedMessage((prev) => (prev ? { ...prev, isUnread: false } : prev));
       }
     } catch (err) {
-      if (selectionRequestIdRef.current !== reqId) return;
-      selectedIdRef.current = null;
       setSelectedId(null);
       setSelectedMessage(null);
       if (handleLockedApiError(err)) return;
       setListError(err instanceof Error ? err.message : 'Failed to open message');
     } finally {
-      if (selectionRequestIdRef.current === reqId) {
-        setLoadingDetail(false);
-      }
+      setLoadingDetail(false);
     }
   }, [handleLockedApiError]);
 
@@ -319,17 +276,10 @@ export default function App() {
         await modifyMessage(id, action);
 
         if (action === 'archive' || action === 'trash' || action === 'untrash') {
-          const wasSelected = selectedIdRef.current === id;
-          const nextMessage = wasSelected
-            ? findAdjacentMessage(id, visibleMessages, messages)
-            : null;
           setMessages((prev) => prev.filter((m) => m.id !== id));
-          if (wasSelected) {
-            if (nextMessage) {
-              void handleSelectMessage(nextMessage);
-            } else {
-              clearSelection();
-            }
+          if (selectedId === id) {
+            setSelectedId(null);
+            setSelectedMessage(null);
           }
           return;
         }
@@ -360,10 +310,10 @@ export default function App() {
         setListError(err instanceof Error ? err.message : 'Action failed. Try again.');
       }
     },
-    [selectedMessage?.id, visibleMessages, messages, handleSelectMessage, clearSelection, handleLockedApiError]
+    [selectedId, selectedMessage?.id, handleLockedApiError]
   );
 
-  // Keyboard shortcuts: c = compose, / = search, r = refresh, j/k = navigate, e = archive, s = star, Delete = trash
+  // Keyboard shortcuts: c = compose, / = search, r = refresh, j/k = navigate, e = archive, s = star, # = trash
   useEffect(() => {
     if (!auth?.authenticated || auth.pinLocked) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -408,16 +358,13 @@ export default function App() {
         e.preventDefault();
         const current = messages.find((m) => m.id === selectedId);
         if (current) void handleAction(selectedId, current.isStarred ? 'unstar' : 'star');
-      } else if (e.key === 'Delete' && selectedId) {
+      } else if (e.key === '#' && selectedId) {
         e.preventDefault();
-        const current =
-          selectedMessage?.id === selectedId
-            ? selectedMessage
-            : messages.find((m) => m.id === selectedId);
-        const isTrash = current?.labelIds.includes('TRASH');
+        const isTrash = selectedMessage?.labelIds.includes('TRASH');
         void handleAction(selectedId, isTrash ? 'untrash' : 'trash');
       } else if (e.key === 'Escape' && selectedId) {
-        clearSelection();
+        setSelectedId(null);
+        setSelectedMessage(null);
       }
     }
     window.addEventListener('keydown', onKeyDown);
@@ -431,11 +378,10 @@ export default function App() {
     loadMessages,
     visibleMessages,
     selectedId,
-    selectedMessage,
+    selectedMessage?.labelIds,
     messages,
     handleSelectMessage,
     handleAction,
-    clearSelection,
   ]);
 
   function handleReply(msg: MessageDetail) {
@@ -706,7 +652,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-full min-w-0 overflow-hidden bg-white text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="flex h-full min-w-0 bg-white text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-slate-800 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:outline-none focus:ring-2 focus:ring-slate-400 dark:focus:bg-zinc-200 dark:focus:text-zinc-950"
@@ -717,7 +663,7 @@ export default function App() {
       {/* Tablet & Desktop Left Navigation Rail */}
       <aside
         aria-label="Workspace navigation"
-        className={`hidden min-h-0 shrink-0 flex-col border-r border-slate-200 bg-slate-50 p-3 transition-[width] duration-150 md:flex dark:border-zinc-800 dark:bg-zinc-900/60 ${
+        className={`hidden shrink-0 flex-col border-r border-slate-200 bg-slate-50 p-3 transition-[width] duration-150 md:flex dark:border-zinc-800 dark:bg-zinc-900/60 ${
           sidebarCollapsed ? 'w-16 items-center px-2' : 'w-56 lg:w-60'
         }`}
       >
@@ -788,7 +734,7 @@ export default function App() {
           )}
         </button>
 
-        <nav aria-label="Mail folders" className="mt-4 w-full min-h-0 flex-1 space-y-4 overflow-y-auto">
+        <nav aria-label="Mail folders" className="mt-4 w-full flex-1 space-y-4 overflow-y-auto">
           <div>
             {!sidebarCollapsed && (
               <div className="mb-1 px-2.5 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
@@ -946,7 +892,7 @@ export default function App() {
               New Message
             </button>
 
-            <nav aria-label="Mail folders" className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto">
+            <nav aria-label="Mail folders" className="mt-4 flex-1 space-y-4 overflow-y-auto">
               <div>
                 <div className="mb-1 px-3 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
                   Mail
@@ -1033,7 +979,7 @@ export default function App() {
       {/* Middle Pane: Search, Filter & Message List */}
       <section
         aria-label="Message list"
-        className={`flex min-h-0 min-w-0 w-full flex-col overflow-hidden border-r border-slate-200 bg-white lg:w-[360px] xl:w-[400px] lg:shrink-0 dark:border-zinc-800 dark:bg-zinc-950 ${
+        className={`flex min-h-0 min-w-0 w-full flex-col border-r border-slate-200 bg-white lg:w-[360px] xl:w-[400px] lg:shrink-0 dark:border-zinc-800 dark:bg-zinc-950 ${
           selectedId ? 'hidden lg:flex' : 'flex'
         }`}
       >
@@ -1458,7 +1404,7 @@ export default function App() {
         id={showingMessageDetail ? 'main-content' : undefined}
         tabIndex={-1}
         aria-label="Message content"
-        className={`min-h-0 min-w-0 flex-1 overflow-hidden bg-white outline-none dark:bg-zinc-950 ${
+        className={`min-w-0 flex-1 bg-white outline-none dark:bg-zinc-950 ${
           selectedId ? 'flex' : 'hidden lg:flex'
         }`}
       >
@@ -1474,10 +1420,13 @@ export default function App() {
             Loading message...
           </div>
         ) : selectedMessage ? (
-          <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-w-0 flex-1 flex-col">
             <MessageView
               message={selectedMessage}
-              onBack={clearSelection}
+              onBack={() => {
+                setSelectedId(null);
+                setSelectedMessage(null);
+              }}
               onAction={handleAction}
               onReply={handleReply}
             />
