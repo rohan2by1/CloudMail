@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
@@ -31,7 +31,35 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function buildSandboxedHtml(html: string): string {
+function buildSandboxedHtml(
+  html: string,
+  messageId: string,
+  attachments: MessageDetail['attachments']
+): string {
+  const inlineImageByContentId = new Map(
+    attachments
+      .filter((attachment) => attachment.contentId && attachment.mimeType.toLowerCase().startsWith('image/'))
+      .map((attachment) => [attachment.contentId!.toLowerCase(), attachment])
+  );
+  const htmlWithInlineImages = html.replace(
+    /(\bsrc\s*=\s*)(["'])cid:([^"']+)\2/gi,
+    (match, prefix: string, quote: string, rawContentId: string) => {
+      let contentId = rawContentId;
+      try {
+        contentId = decodeURIComponent(contentId);
+      } catch {
+        // Keep the original Content-ID if it contains malformed escaping.
+      }
+      const attachment = inlineImageByContentId.get(contentId.replace(/^<|>$/g, '').toLowerCase());
+      if (!attachment) return match;
+
+      const src = `/api/gmail/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(
+        attachment.attachmentId
+      )}?mimeType=${encodeURIComponent(attachment.mimeType)}&inline=1`;
+      return `${prefix}${quote}${src}${quote}`;
+    }
+  );
+
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -49,19 +77,65 @@ function buildSandboxedHtml(html: string): string {
     word-break: break-word;
     overflow-x: auto;
   }
-  img { max-width: 100%; height: auto; }
+  img { max-width: 100% !important; max-height: 80vh !important; height: auto !important; object-fit: contain; }
   a { color: #475569; }
 </style>
 </head>
-<body>${html}</body>
+<body>${htmlWithInlineImages}</body>
 </html>`;
 }
 
 export function MessageView({ message, onBack, onAction, onReply }: MessageViewProps) {
   const [busyAction, setBusyAction] = useState<MessageAction | null>(null);
+  const [emailBodyHeight, setEmailBodyHeight] = useState(0);
+  const emailFrameRef = useRef<HTMLIFrameElement>(null);
   const isTrash = message.labelIds.includes('TRASH');
   const senderName = formatSender(message.from);
   const senderEmail = extractSenderEmail(message.from);
+
+  useEffect(() => {
+    const frame = emailFrameRef.current;
+    if (!frame) return;
+
+    let resizeObserver: ResizeObserver | undefined;
+    let observedDocument: Document | undefined;
+
+    const measureEmail = () => {
+      const doc = frame.contentDocument;
+      if (!doc?.body) return;
+
+      const nextHeight = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
+      setEmailBodyHeight((currentHeight) =>
+        currentHeight === nextHeight ? currentHeight : nextHeight
+      );
+    };
+
+    const handleFrameLoad = () => {
+      const doc = frame.contentDocument;
+      if (!doc?.body) return;
+
+      resizeObserver?.disconnect();
+      observedDocument?.removeEventListener('load', measureEmail, true);
+      observedDocument = doc;
+      measureEmail();
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(measureEmail);
+        resizeObserver.observe(doc.documentElement);
+        resizeObserver.observe(doc.body);
+      }
+      doc.addEventListener('load', measureEmail, true);
+    };
+
+    frame.addEventListener('load', handleFrameLoad);
+    if (frame.contentDocument?.readyState === 'complete') handleFrameLoad();
+
+    return () => {
+      frame.removeEventListener('load', handleFrameLoad);
+      resizeObserver?.disconnect();
+      observedDocument?.removeEventListener('load', measureEmail, true);
+    };
+  }, [message.html]);
 
   async function runAction(action: MessageAction) {
     setBusyAction(action);
@@ -105,7 +179,7 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
             onClick={() => void runAction(isTrash ? 'untrash' : 'trash')}
             aria-label={isTrash ? 'Restore message from trash' : 'Move message to trash'}
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-rose-900/10 hover:text-rose-900/80 active:bg-rose-900/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700/50 disabled:opacity-50 sm:min-h-9 sm:min-w-0 dark:text-zinc-300 dark:hover:bg-rose-950/40 dark:hover:text-rose-200/80 dark:active:bg-rose-950/60"
-            title={isTrash ? 'Restore' : 'Trash (#)'}
+            title={isTrash ? 'Restore (# / Delete)' : 'Move to trash (# / Delete)'}
           >
             <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">{isTrash ? 'Restore' : 'Trash'}</span>
@@ -119,7 +193,7 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
             onClick={() => void runAction(message.isUnread ? 'markRead' : 'markUnread')}
             aria-label={message.isUnread ? 'Mark as read' : 'Mark as unread'}
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:focus-visible:ring-zinc-400 disabled:opacity-50 sm:min-h-9 sm:min-w-0 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:active:bg-zinc-700"
-            title={message.isUnread ? 'Mark read' : 'Mark unread'}
+            title={message.isUnread ? 'Mark read (M)' : 'Mark unread (M)'}
           >
             {message.isUnread ? (
               <MailOpen aria-hidden="true" className="h-3.5 w-3.5" />
@@ -240,10 +314,12 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
             {message.html ? (
               <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-3 sm:p-4 dark:border-zinc-700">
                 <iframe
+                  ref={emailFrameRef}
                   title="Email content"
-                  srcDoc={buildSandboxedHtml(message.html)}
-                  sandbox="allow-popups allow-popups-to-escape-sandbox"
-                  className="h-[55dvh] min-h-[320px] w-full border-0 sm:min-h-[500px]"
+                  srcDoc={buildSandboxedHtml(message.html, message.id, message.attachments)}
+                  sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                  className="block w-full border-0"
+                  style={{ height: `${emailBodyHeight}px` }}
                 />
               </div>
             ) : (

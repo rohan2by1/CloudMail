@@ -276,10 +276,21 @@ export default function App() {
         await modifyMessage(id, action);
 
         if (action === 'archive' || action === 'trash' || action === 'untrash') {
+          const shouldAdvanceSelection = selectedId === id;
+          const actionList = visibleMessages.some((message) => message.id === id)
+            ? visibleMessages
+            : messages;
+          const actionIndex = actionList.findIndex((message) => message.id === id);
+          const nextMessage =
+            actionIndex >= 0
+              ? actionList[actionIndex + 1] ?? actionList[actionIndex - 1]
+              : undefined;
+
           setMessages((prev) => prev.filter((m) => m.id !== id));
-          if (selectedId === id) {
+          if (shouldAdvanceSelection) {
             setSelectedId(null);
             setSelectedMessage(null);
+            if (nextMessage) void handleSelectMessage(nextMessage);
           }
           return;
         }
@@ -310,10 +321,17 @@ export default function App() {
         setListError(err instanceof Error ? err.message : 'Action failed. Try again.');
       }
     },
-    [selectedId, selectedMessage?.id, handleLockedApiError]
+    [
+      selectedId,
+      selectedMessage?.id,
+      visibleMessages,
+      messages,
+      handleSelectMessage,
+      handleLockedApiError,
+    ]
   );
 
-  // Keyboard shortcuts: c = compose, / = search, r = refresh, j/k = navigate, e = archive, s = star, # = trash
+  // Keyboard shortcuts: c = compose, / = search, r = refresh, j/k = navigate, e = archive, s = star, m = read state, #/Delete = trash
   useEffect(() => {
     if (!auth?.authenticated || auth.pinLocked) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -358,7 +376,11 @@ export default function App() {
         e.preventDefault();
         const current = messages.find((m) => m.id === selectedId);
         if (current) void handleAction(selectedId, current.isStarred ? 'unstar' : 'star');
-      } else if (e.key === '#' && selectedId) {
+      } else if (e.key === 'm' && selectedId) {
+        e.preventDefault();
+        const current = messages.find((m) => m.id === selectedId);
+        if (current) void handleAction(selectedId, current.isUnread ? 'markRead' : 'markUnread');
+      } else if ((e.key === '#' || e.key === 'Delete') && selectedId) {
         e.preventDefault();
         const isTrash = selectedMessage?.labelIds.includes('TRASH');
         void handleAction(selectedId, isTrash ? 'untrash' : 'trash');

@@ -1013,6 +1013,11 @@ app.get('/api/gmail/messages/:id/attachments/:attachmentId', async (c) => {
   const attachmentId = c.req.param('attachmentId');
   const filename = c.req.query('filename') || 'attachment';
   const mimeType = c.req.query('mimeType') || 'application/octet-stream';
+  const inline = c.req.query('inline') === '1';
+  const inlineImageTypes = /^image\/(?:png|jpeg|gif|webp|avif|bmp|tiff)$/i;
+  if (inline && !inlineImageTypes.test(mimeType)) {
+    return c.json({ error: 'Unsupported inline image type' }, 415);
+  }
 
   const res = await gmailFetch(
     session.accessToken,
@@ -1033,7 +1038,8 @@ app.get('/api/gmail/messages/:id/attachments/:attachmentId', async (c) => {
   return new Response(bytes, {
     headers: {
       'Content-Type': mimeType,
-      'Content-Disposition': `attachment; filename="${safeFilename}"`,
+      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${safeFilename}"`,
+      'X-Content-Type-Options': 'nosniff',
     },
   });
 });

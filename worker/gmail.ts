@@ -103,13 +103,17 @@ export function extractMessageContent(payload?: GmailMessagePart): {
 
     const mime = (part.mimeType ?? '').toLowerCase();
     const filename = part.filename ?? '';
+    const contentId = part.headers?.find((header) => header.name.toLowerCase() === 'content-id')?.value
+      ?.trim()
+      .replace(/^<|>$/g, '');
 
-    if (filename && part.body?.attachmentId) {
+    if (part.body?.attachmentId && (filename || contentId)) {
       attachments.push({
         attachmentId: part.body.attachmentId,
-        filename,
+        filename: filename || contentId || 'inline-image',
         mimeType: part.mimeType || 'application/octet-stream',
         size: part.body.size ?? 0,
+        contentId,
       });
     } else if (mime === 'text/html' && part.body?.data && !html) {
       html = decodeBase64UrlText(part.body.data);
