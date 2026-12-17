@@ -105,7 +105,7 @@ export function MessageView({ message, onBack, onAction, onReply }: MessageViewP
             onClick={() => void runAction(isTrash ? 'untrash' : 'trash')}
             aria-label={isTrash ? 'Restore message from trash' : 'Move message to trash'}
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-rose-900/10 hover:text-rose-900/80 active:bg-rose-900/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700/50 disabled:opacity-50 sm:min-h-9 sm:min-w-0 dark:text-zinc-300 dark:hover:bg-rose-950/40 dark:hover:text-rose-200/80 dark:active:bg-rose-950/60"
-            title={isTrash ? 'Restore' : 'Trash (#)'}
+            title={isTrash ? 'Restore' : 'Trash (Delete)'}
           >
             <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">{isTrash ? 'Restore' : 'Trash'}</span>

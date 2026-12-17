@@ -313,7 +313,7 @@ export default function App() {
     [selectedId, selectedMessage?.id, handleLockedApiError]
   );
 
-  // Keyboard shortcuts: c = compose, / = search, r = refresh, j/k = navigate, e = archive, s = star, # = trash
+  // Keyboard shortcuts: c = compose, / = search, r = refresh, j/k = navigate, e = archive, s = star, Delete = trash
   useEffect(() => {
     if (!auth?.authenticated || auth.pinLocked) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -358,7 +358,7 @@ export default function App() {
         e.preventDefault();
         const current = messages.find((m) => m.id === selectedId);
         if (current) void handleAction(selectedId, current.isStarred ? 'unstar' : 'star');
-      } else if (e.key === '#' && selectedId) {
+      } else if (e.key === 'Delete' && selectedId) {
         e.preventDefault();
         const isTrash = selectedMessage?.labelIds.includes('TRASH');
         void handleAction(selectedId, isTrash ? 'untrash' : 'trash');
